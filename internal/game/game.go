@@ -82,8 +82,8 @@ type Toets struct {
 
 // Toetsen are the tests, by mode key.
 var Toetsen = map[string]Toets{
-	"toets4": {Key: "toets4", Title: "Tafeltoets groep 4", Groep: 4, Tables: []int{1, 2, 3, 4, 5, 10}, LimitMS: 4000},
-	"toets5": {Key: "toets5", Title: "Tafeltoets groep 5", Groep: 5, Tables: []int{1, 2, 3, 4, 5, 10}, Focus: []int{6, 7, 8, 9}, Extra: 20, LimitMS: 4000},
+	"toets4": {Key: "toets4", Title: "Tafeltoets groep 4", Groep: 4, Tables: []int{1, 2, 3, 4, 5, 10}, LimitMS: 2500},
+	"toets5": {Key: "toets5", Title: "Tafeltoets groep 5", Groep: 5, Tables: []int{1, 2, 3, 4, 5, 10}, Focus: []int{6, 7, 8, 9}, Extra: 20, LimitMS: 2500},
 }
 
 // ToetsKeys is the display order of the tests.

@@ -27,7 +27,7 @@ with a unicorn theme:
   oefenen, goed, super), and the list of tricky sums;
 - **tafeltoetsen** (`toets4`, `toets5`, the last game cards of keersommen): a
   fixed shuffled list of 60 sums made by the server, a time limit per sum
-  and a number of mistakes allowed (defaults 4 s and 0, changed by the
+  and a number of mistakes allowed (defaults 2.5 s and 0, changed by the
   parent). The answer is judged as soon as it has enough digits; a sum
   after the limit is wrong (the server checks this too). Passing gives 3
   stars, a diploma and the prize the parent set (title and photo, stored in

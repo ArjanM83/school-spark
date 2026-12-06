@@ -98,7 +98,7 @@ func TestToetsAndParent(t *testing.T) {
 		}
 		var ts ToetsSettings
 		json.Unmarshal(r.Settings, &ts)
-		if len(ts.Sums) != 60 || ts.LimitMS != 4000 {
+		if len(ts.Sums) != 60 || ts.LimitMS != 2500 {
 			t.Fatalf("settings: %d sums, %d ms", len(ts.Sums), ts.LimitMS)
 		}
 		for i, it := range ts.Sums {
