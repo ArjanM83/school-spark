@@ -144,7 +144,7 @@ frontend/src/
 | `POST /api/rounds/{id}/answers` | `{item, given, ms}`; the server checks and scores |
 | `POST /api/rounds/{id}/finish` | totals, stars, record, new unicorns |
 | `GET /api/scoreboard?exercise=tafels` | top 10 per mode, totals per player (children only) |
-| `POST /api/players/{id}/unlock` | `{pin}` → `{token}`; the GUI sends it as `X-Token` and keeps it in memory only |
+| `POST /api/players/{id}/unlock` | `{pin}` → `{token}`; the GUI sends it as `X-Token` and keeps it in sessionStorage (kept on a reload, gone when the tab closes); after a server restart or 12 hours the server answers 403 `pincode nodig` and the GUI asks the pin again |
 | `PUT /api/players/{id}/presence` | `{view, detail, round_id}`: where a child is, for the live view (memory only) |
 | `GET /api/toetsen`, `GET /api/toetsen/{key}/prize` | tests with settings and prize; the prize photo |
 | `GET /api/ouder/live`, `GET /api/ouder/players/{id}/insights` | parent token: live view, insights |

@@ -17,9 +17,10 @@ import (
 // ---- pin sessions ---------------------------------------------------------------
 //
 // A player with a pin (the parent profile) is opened with the pin; the
-// server then hands out a token that the GUI sends as X-Token and keeps
-// only in memory, so a reload or going back to the player list asks for
-// the pin again. Tokens live in memory too: a restart asks for the pin.
+// server then hands out a token that the GUI sends as X-Token and keeps in
+// sessionStorage (kept on a reload, gone when the tab closes; going back to
+// the player list forgets it). Tokens live in the server's memory: after
+// sessionTTL or a restart the GUI gets "pincode nodig" and asks again.
 
 type session struct {
 	player  int64

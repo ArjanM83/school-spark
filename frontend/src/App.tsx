@@ -91,6 +91,12 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
   useEffect(() => {
     api.player(id).then(setPlayer).catch(() => setMissing(true))
   }, [id])
+  // The server no longer knows the token (restart, 12 hours): ask the pin again.
+  useEffect(() => {
+    const on = () => setUnlocked((n) => n + 1)
+    window.addEventListener('auth-lost', on)
+    return () => window.removeEventListener('auth-lost', on)
+  }, [])
   const view = viewName(rest)
   useEffect(() => {
     if (player && player.role !== 'ouder') setPresence(id, view)

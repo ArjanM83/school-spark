@@ -149,14 +149,37 @@ export type Insights = {
   recent_rounds: Round[]
 }
 
-// The token of an opened pin profile. Kept in memory only: a reload or
-// going back to the player list asks for the pin again.
-let token: { player: number; token: string } | null = null
+// The token of an opened pin profile. Kept in sessionStorage, so a reload
+// keeps it (Safari on the iPhone reloads the page now and then, also as a
+// home screen app); it is gone when the tab or app is closed, and going back
+// to the player list forgets it. The server forgets tokens after 12 hours
+// and on a restart: then a request answers "pincode nodig" and the GUI asks
+// for the pin again (event 'auth-lost').
+type Token = { player: number; token: string; expires: number }
+const TOKEN_KEY = 'am-basisschool-token'
+const TOKEN_TTL = 12 * 60 * 60 * 1000
+function loadToken(): Token | null {
+  try {
+    const t = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null') as Token | null
+    return t && t.expires > Date.now() ? t : null
+  } catch {
+    return null
+  }
+}
+function saveToken(t: Token | null) {
+  try {
+    if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(t))
+    else sessionStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // private mode without storage: the token stays in memory only
+  }
+}
+let token: Token | null = loadToken()
 export const auth = {
   get: () => token,
-  has: (playerId: number) => token?.player === playerId,
-  set: (player: number, t: string) => { token = { player, token: t } },
-  clear: () => { token = null },
+  has: (playerId: number) => token?.player === playerId && token.expires > Date.now(),
+  set: (player: number, t: string) => { token = { player, token: t, expires: Date.now() + TOKEN_TTL }; saveToken(token) },
+  clear: () => { token = null; saveToken(null) },
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -169,7 +192,14 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`)
+  if (!res.ok) {
+    const msg = (data as { error?: string }).error || `HTTP ${res.status}`
+    if (res.status === 403 && msg === 'pincode nodig' && token) {
+      auth.clear()
+      window.dispatchEvent(new Event('auth-lost'))
+    }
+    throw new Error(msg)
+  }
   return data as T
 }
 

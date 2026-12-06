@@ -1,5 +1,5 @@
 // The pin of a protected profile (the parent), with the same number pad as
-// the games. The right pin gives a token that is kept in memory only.
+// the games. The right pin gives a token that is kept in sessionStorage (see auth in lib/api.ts).
 import { useEffect, useState } from 'react'
 import { api, auth, type Player } from '../lib/api'
 import { go } from '../lib/router'
