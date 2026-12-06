@@ -27,7 +27,8 @@ func main() {
 	}
 	defer st.Close()
 
-	// Backups go to Google Drive only (settings/backup.json); see internal/backup.
+	// Backups go to Google Drive (settings/backup.json) or else to a local
+	// folder (AM_BACKUP_DIR); see internal/backup.
 	bk := backup.New(st)
 	api.OnChange = bk.RoundFinished
 	go bk.Run(context.Background())

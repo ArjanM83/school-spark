@@ -1,11 +1,13 @@
-// Package backup puts a copy of the database in Google Drive. There are no
-// backup files on the NAS: the snapshot is made in the container's temp dir,
-// zipped in memory, uploaded and removed.
+// Package backup keeps copies of the database: in a Google Drive folder
+// when settings/backup.json is there (and then nowhere else: the snapshot is
+// made in the temp dir, zipped in memory, uploaded and removed), otherwise
+// in a local folder (AM_BACKUP_DIR, default Backups in the data dir;
+// "off" turns local backups off).
 //
 // One file per day, "YYYY_MM_DD_AM_Basisschool.zip" with Database/AM_DB.db
 // inside. Shortly after every finished round today's file is replaced, so at
 // most the last round is ever lost. Every hour the operator also makes
-// today's file if it does not exist yet. Drive keeps the last 14 days and the
+// today's file if it does not exist yet. Both keep the last 14 days and the
 // first file of each of the last 12 months.
 package backup
 
@@ -24,7 +26,6 @@ import (
 	"time"
 
 	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/gdrive"
 	"github.com/ArjanM83/am-basisschool/internal/logging"
 	"github.com/ArjanM83/am-basisschool/internal/store"
 )
@@ -114,6 +115,7 @@ type Operator struct {
 	kick   chan struct{}
 	mu     sync.Mutex
 	warned bool
+	where  string // the target of the last backup, to log a change once
 }
 
 // New returns an operator for the store.
@@ -168,7 +170,7 @@ func (o *Operator) cycle(ctx context.Context, replace bool) {
 		}
 	}()
 	if err := o.Backup(ctx, replace); err != nil {
-		if errors.Is(err, gdrive.ErrNotConfigured) {
+		if errors.Is(err, errDisabled) {
 			o.mu.Lock()
 			if !o.warned {
 				logging.Warn("Backup: %v; no backup made", err)
@@ -181,13 +183,19 @@ func (o *Operator) cycle(ctx context.Context, replace bool) {
 	}
 }
 
-// Backup puts today's backup in Drive and removes old ones. Without replace
-// an existing file for today is left as it is.
+// Backup puts today's backup in Drive or the local folder and removes old
+// ones. Without replace an existing file for today is left as it is.
 func (o *Operator) Backup(ctx context.Context, replace bool) error {
-	c, err := gdrive.New(ctx)
+	c, err := open(ctx)
 	if err != nil {
 		return err
 	}
+	o.mu.Lock()
+	if c.Label() != o.where {
+		logging.Info("Backups go to %s", c.Label())
+		o.where = c.Label()
+	}
+	o.mu.Unlock()
 	files, err := c.List()
 	if err != nil {
 		return err
@@ -210,7 +218,7 @@ func (o *Operator) Backup(ctx context.Context, replace bool) error {
 		if err := c.Put(name, data); err != nil {
 			return err
 		}
-		logging.Info("Backup in Google Drive: %s (%d bytes)", name, len(data))
+		logging.Info("Backup in %s: %s (%d bytes)", c.Label(), name, len(data))
 		if !exists {
 			names = append(names, name)
 		}

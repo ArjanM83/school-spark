@@ -1,0 +1,24 @@
+# Variant without volumes and without any folder on the host: the data
+# (database, log, settings/backup.json in /data) lives only inside the
+# container, plus the Google Drive backup after every round. Choose it with
+# COMPOSE_FILE=docker-compose.container-only.yml in .env.
+#
+# Roll out only with ./deploy.sh, which carries /data from the old container
+# to the new one; a plain `docker compose up -d` after a build would start
+# empty. Without settings/backup.json the backups go to /data/Backups inside
+# the container, which does not protect against losing the container.
+name: am-basisschool
+services:
+  am-basisschool:
+    build:
+      context: .
+    image: am-basisschool
+    container_name: am-basisschool
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    environment:
+      - TZ=${TZ:-Europe/Amsterdam}
+      - AM_TIMEZONE=${TZ:-Europe/Amsterdam}
+      - AM_PORT=${AM_PORT:-2062}
+      - AM_DATA_DIR=/data

@@ -15,14 +15,22 @@ add an exercise.
 
 ## Run
 
+With Docker (data in a volume, daily backups in `./backups`):
+
+```bash
+cp .env.example .env        # adjust if you like
+./deploy.sh --no-pull       # or: mkdir -p backups && docker compose up -d --build
+```
+
+Without Docker:
+
 ```bash
 cd frontend && npm ci && npm run build && cd ..
 go build -o am-basisschool ./cmd/am-basisschool
 AM_DATA_DIR=./data ./am-basisschool        # http://localhost:2062
 ```
 
-Or with Docker: copy `.env.example` to `.env`, adjust it, and run
-`./deploy.sh --no-pull` (see Deploy).
+Then open the app, add a parent profile (with a pin) and the children.
 
 ## Configuration
 
@@ -35,19 +43,32 @@ code: players, groepen, pins, test settings and prizes are set in the GUI
 | `AM_PORT` | `2062` | port of the GUI, the API and `/mcp` |
 | `AM_DATA_DIR` | `.` (`/data` in the image) | database, logs and settings |
 | `AM_TIMEZONE` / `TZ` | `Europe/Amsterdam` | day boundaries, backup names, logs |
+| `AM_BACKUP_DIR` | `Backups` in the data dir (`/backups` with Docker) | local backups; `off` turns them off |
+| `AM_BACKUP_HOST_DIR` | `./backups` | in `.env`: the host folder mounted on `/backups` |
 | `DOCKER` | `docker` | in `.env`, for `deploy.sh`: the command that runs docker |
+| `COMPOSE_FILE` | `docker-compose.yml` | in `.env`: `docker-compose.container-only.yml` for the variant without volumes |
 
 The data dir holds `Database/AM_DB.db`, `logs/` and, optionally,
 `settings/backup.json`.
 
-## Backups to Google Drive
+## Backups
 
-Without `settings/backup.json` the app runs without backups and logs one
-warning. With it, the app uploads `YYYY_MM_DD_AM_Basisschool.zip` (a
-consistent snapshot of the database) to one Drive folder. Today's file is
-replaced shortly after every finished round and every change a parent
-makes, and an hourly check makes it if it is missing. Drive keeps the last
-14 days and the earliest file of each of the last 12 months.
+Every day there is one backup, `YYYY_MM_DD_AM_Basisschool.zip`, with a
+consistent snapshot of the database. Today's file is replaced shortly after
+every finished round and every change a parent makes, and an hourly check
+makes it if it is missing. The last 14 days and the earliest file of each
+of the last 12 months are kept. The log says where the backups go.
+
+The backups go to **one** place:
+
+- **Google Drive**, when `settings/backup.json` is in the data dir (see
+  below). Then nothing is written locally.
+- Otherwise a **local folder**: `AM_BACKUP_DIR`. With `docker-compose.yml`
+  that is `./backups` on the host (`AM_BACKUP_HOST_DIR`), outside the
+  container and the volume, so you can copy it to your own backup. Without
+  Docker it is `Backups` in the data dir.
+
+### Google Drive
 
 `settings/backup.json` is a Google service account key (the JSON file Google
 gives you) with one field added:
@@ -61,17 +82,31 @@ gives you) with one field added:
 }
 ```
 
-Share the Drive folder with the service account as editor. Keep this file
-out of git (`.gitignore` already excludes `settings/` and `backup.json`).
+Share the Drive folder with the service account as editor and put the file
+in the container with `docker cp backup.json am-basisschool:/data/settings/`.
+Keep it out of git (`.gitignore` already excludes `settings/` and
+`backup.json`).
 
-Restore: unzip a backup, stop the container, copy `AM_DB.db` to
-`/data/Database/AM_DB.db` with `docker cp`, remove the old `-wal` and `-shm`
-files and start the container again.
+### Restore
+
+Unzip a backup, stop the container, copy `AM_DB.db` to
+`/data/Database/AM_DB.db`, remove the old `-wal` and `-shm` files and start
+the container again. With the volume, a helper container is the easiest
+way: `docker run --rm -v "$PWD":/in --volumes-from am-basisschool alpine sh -c
+'cp /in/Database/AM_DB.db /data/Database/ && rm -f /data/Database/AM_DB.db-wal /data/Database/AM_DB.db-shm'`.
 
 ## Deploy
 
-The container keeps its data inside itself, without a volume. `deploy.sh`
-(run on the Docker host, from a clone of this repo) pulls `main`, builds,
-recreates the container and streams `/data` from the old container into
-the new one. Do not use a plain `docker compose up -d` after a build: that
-starts an empty container.
+`deploy.sh`, run on the Docker host from a clone of this repo, pulls `main`,
+builds, recreates the container and waits until it is healthy.
+
+- With `docker-compose.yml` the database is in the volume `data` and
+  stays there.
+- `docker-compose.container-only.yml` keeps the data only inside the
+  container, without any volume or folder on the host (choose it with
+  `COMPOSE_FILE` in `.env`; then use Google Drive for backups). `deploy.sh`
+  carries the data from the old container to the new one. Never run a plain
+  `docker compose up -d` after a build with this variant: that starts an
+  empty container.
+- Switching between the two is safe with `deploy.sh`: it carries the data
+  across.

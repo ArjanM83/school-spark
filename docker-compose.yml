@@ -1,11 +1,10 @@
 # Runs on a Docker host from a clone of this repo (see README.md, "Deploy").
 # Host-specific values come from .env (not in git, see .env.example).
-# No volumes and no folder on the host (by design): the data
-# (the database with players, rounds and answers, the log and
-# settings/backup.json in /data) lives only inside the container, plus the
-# Google Drive backup after every round. Roll out with ./deploy.sh, which
-# carries /data from the old container to the new one; a plain
-# `compose up -d` after a build would start empty.
+#
+# The database lives in the Docker volume "data", so updates with deploy.sh
+# (or a plain `docker compose up -d --build`) keep it. Without a Google
+# Drive key the app writes a backup zip every day to ./backups on the host.
+# docker-compose.container-only.yml is the variant without any volume.
 name: am-basisschool
 services:
   am-basisschool:
@@ -22,3 +21,10 @@ services:
       - AM_TIMEZONE=${TZ:-Europe/Amsterdam}
       - AM_PORT=${AM_PORT:-2062}
       - AM_DATA_DIR=/data
+      - AM_BACKUP_DIR=/backups
+    volumes:
+      - data:/data
+      - ${AM_BACKUP_HOST_DIR:-./backups}:/backups
+
+volumes:
+  data:

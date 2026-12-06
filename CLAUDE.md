@@ -96,27 +96,32 @@ frontend/src/
 
 ## Data
 
-- Data dir (`AM_DATA_DIR`, `/data` in the container; no volume, no folder
-  on the host, as in the other AM apps): `Database/AM_DB.db`, `logs/` and
-  `settings/backup.json`.
-- **Backups go to Google Drive only** (`internal/backup`, `internal/gdrive`);
-  by design there are no backup files on the host. A snapshot (`VACUUM
-  INTO`) is made in the container's temp dir, zipped in memory as
-  `Database/AM_DB.db` and uploaded as `YYYY_MM_DD_AM_Basisschool.zip`. Today's
-  file is replaced 20 s after every finished round and every change a parent makes (players, test settings, prizes; changes in that window
-  share one upload), and an hourly check creates it if missing. Drive keeps
-  the last 14 days and the earliest file of each of the last 12 months.
+- Data dir (`AM_DATA_DIR`, `/data` in the container): `Database/AM_DB.db`,
+  `logs/`, `settings/backup.json` and, without Drive, `Backups/`.
+- Two ways to run (README.md, "Deploy"): `docker-compose.yml` (the default
+  for others: `/data` in a named volume, local backups bind-mounted on
+  `/backups`) and `docker-compose.container-only.yml` (no volume and no
+  folder on the host: the data lives only in the container; the owner's
+  NAS uses this one, chosen with `COMPOSE_FILE` in its `.env`).
+- **Backups** (`internal/backup`, `internal/gdrive`) go to one target:
+  Google Drive when `settings/backup.json` is there, otherwise the local
+  folder `AM_BACKUP_DIR` (default `Backups` in the data dir; `off` turns
+  it off). A snapshot (`VACUUM INTO`) is made in the temp dir, zipped in
+  memory as `Database/AM_DB.db` and stored as
+  `YYYY_MM_DD_AM_Basisschool.zip`. Today's file is replaced 20 s after
+  every finished round and every change a parent makes (players, test
+  settings, prizes; changes in that window share one backup), and an
+  hourly check creates it if missing. Both targets keep the last 14 days
+  and the earliest file of each of the last 12 months. A broken Drive
+  configuration is logged as an error; it does not fall back to local.
 - `settings/backup.json` has the format of the other AM apps (a Google
   service account key with `backup_folder_id` added, and `123456789` in
-  place of every newline of the private key; see README.md). It is never in git. Without it the app runs and logs one
-  warning. The Drive folder must be shared with the service account as
-  writer.
-- Restore (data lives only in the container): unzip the backup, then
-  `docker stop am-basisschool`, `docker cp AM_DB.db am-basisschool:/data/Database/AM_DB.db`,
-  remove the old `-wal` and `-shm` with `docker cp` of an empty dir or by
-  starting a shell in a stopped copy, and `docker start am-basisschool`.
-  `settings/backup.json` is in the container too: after losing the
-  container, put it back with `docker cp` before the first backup runs.
+  place of every newline of the private key; see README.md). It is never
+  in git. The Drive folder must be shared with the service account as
+  writer. In the container-only variant it lives only in the container:
+  after losing the container, put it back with `docker cp` before the
+  first backup runs.
+- Restore: see README.md.
 - Schema versions are in `store.migrations` (PRAGMA `user_version`). Add a
   step to change the schema; never edit an existing step.
 - Every answer is stored (`answers`), also from rounds that were stopped.
@@ -173,23 +178,26 @@ emoji font, another reason to keep icons in SVG.
 ## Deploy
 
 The app runs on a Docker host from a git clone of this repo. Host-specific
-settings (port, time zone, the command that runs docker) are in `.env` next
-to `docker-compose.yml`, not in git; `.env.example` lists them.
+settings (port, time zone, backup folder, the command that runs docker and
+which compose file) are in `.env` next to `docker-compose.yml`, not in git;
+`.env.example` lists them.
 
 ```bash
 ssh <user>@<host> <path-to-clone>/deploy.sh
 ```
 
-The script pulls `main`, builds, recreates the container and carries
-`/data` over from the old container.
-
-The container has **no volumes and no folder on the host** (by design): the
-data lives only inside the container, plus the backup in Google Drive after
-every round. Never run `docker compose up -d` after a build yourself, that
-gives an empty container; `deploy.sh` carries the data over (a tar stream
-between containers) and keeps it in `am-basisschool-carry` if something
-fails. Files in the data dir are owned by root; read or change them with
-`docker exec am-basisschool ...`.
+The script pulls `main`, builds, recreates the container and waits until
+it is healthy. With the volume the data simply stays. With the
+container-only variant, and when switching between the two, it carries
+`/data` from the old container to the new one (tar streams through a parked
+`am-basisschool-carry` container, and a helper container with
+`--volumes-from` where a volume is involved, because `docker cp` writes
+under a volume of a container that has not run). If something fails the
+carry container stays with the data; the script refuses to run while it
+exists. All five transitions (fresh, to volume, volume again, back, again)
+were tested on a Synology NAS on 2026-12-06. Never run `docker compose up
+-d` after a build with the container-only variant, that gives an empty
+container.
 
 Check: `curl -s http://<host>:<port>/api/session` shows the new `version`.
 Logs: `docker logs --tail 50 am-basisschool`.
