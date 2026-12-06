@@ -1,0 +1,525 @@
+// Keersommen: one round of a game, and the result at the end.
+//
+//   reis   Regenboogreis: 15 right answers to reach the castle; a wrong sum
+//          comes back a little later (once).
+//   jacht  Sterrenjacht: one minute, as many as possible.
+//   lastig Lastige sommen: 10 sums from the tricky list.
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, TopBar, useUnicorn } from '../../components/common'
+import { Unicorn } from '../../components/Unicorn'
+import { Clock, Rainbow } from '../../components/Icons'
+import { api, points, secs, type FinishResult, type Player, type Progress } from '../../lib/api'
+import { setPresence } from '../../lib/presence'
+import { confetti } from '../../lib/confetti'
+import { go } from '../../lib/router'
+import { sfx } from '../../lib/sound'
+import { comfort, makePicker, praise, trickyList, type Sum } from './questions'
+import { tablesOf } from './Setup'
+
+const MODE_TITLES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen' }
+const REIS_GOAL = 15
+const JACHT_MS = 60_000
+const LASTIG_COUNT = 10
+
+type Feedback = null | { good: true; points: number; word: string } | { good: false; expected: number; word: string }
+type Logged = { s: Sum; given: string; correct: boolean }
+
+export function TafelsPlay({ player, mode, onPlayer }: { player: Player; mode: string; onPlayer: (p: Player) => void }) {
+  const [run, setRun] = useState(0)
+  const [progress, setProgress] = useState<Progress | null>(null)
+  useEffect(() => {
+    api.progress(player.id, 'tafels').then(setProgress).catch(() =>
+      setProgress({ player, exercise: 'tafels', cells: [], tricky: [], answers: 0, correct: 0, days: [], best: {}, recent_rounds: [], levels: {}, toetsen: {} }),
+    )
+  }, [player.id, run]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!progress) return null
+  return <Round key={run} player={player} mode={mode} progress={progress} onPlayer={onPlayer} again={() => { setProgress(null); setRun(run + 1) }} />
+}
+
+function Round({ player, mode, progress, onPlayer, again }: { player: Player; mode: string; progress: Progress; onPlayer: (p: Player) => void; again: () => void }) {
+  const tables = tablesOf(player)
+  const picker = useMemo(() => makePicker(tables, progress.cells), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const lastigList = useMemo(() => {
+    const list = trickyList(tables, progress.tricky).slice(0, LASTIG_COUNT)
+    const out: Sum[] = []
+    for (let i = 0; list.length > 0 && out.length < LASTIG_COUNT; i++) out.push(list[i % list.length])
+    return out
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [phase, setPhase] = useState<'count' | 'play' | 'done'>('count')
+  const [count, setCount] = useState(3)
+  const [roundId, setRoundId] = useState<number | null>(null)
+  const [error, setError] = useState('')
+  const [q, setQ] = useState<Sum | null>(null)
+  const [answer, setAnswer] = useState('')
+  const [feedback, setFeedback] = useState<Feedback>(null)
+  const [score, setScore] = useState(0)
+  const [streak, setStreak] = useState(0)
+  const [right, setRight] = useState(0)
+  const [asked, setAsked] = useState(0)
+  const [log, setLog] = useState<Logged[]>([])
+  const [banner, setBanner] = useState<string | null>(null)
+  const [burst, setBurst] = useState(0)
+  const [left, setLeft] = useState(JACHT_MS)
+  const [stop, setStop] = useState(false)
+  const [result, setResult] = useState<FinishResult | null>(null)
+
+  const qStart = useRef(0)
+  const roundRef = useRef(0)
+  const endAt = useRef(0)
+  const pending = useRef<Promise<unknown>>(Promise.resolve())
+  const requeue = useRef<{ s: Sum; due: number }[]>([])
+  const wrongOnce = useRef(new Set<string>())
+  const finished = useRef(false)
+
+  // Start the round on the server and count down.
+  useEffect(() => {
+    api.startRound({ player_id: player.id, exercise: 'tafels', mode, settings: { tables } })
+      .then((r) => {
+        roundRef.current = r.id
+        setRoundId(r.id)
+      })
+      .catch((e) => setError((e as Error).message))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (phase !== 'count') return
+    if (count > 0) {
+      sfx.tick()
+      const t = setTimeout(() => setCount(count - 1), 700)
+      return () => clearTimeout(t)
+    }
+    sfx.go()
+    const t = setTimeout(() => {
+      setPhase('play')
+      endAt.current = Date.now() + JACHT_MS
+      nextQuestion(0)
+    }, 500)
+    return () => clearTimeout(t)
+  }, [phase, count]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const finish = useCallback(() => {
+    if (finished.current) return
+    finished.current = true
+    setPhase('done')
+    sfx.end()
+    pending.current
+      .then(() => (roundId ? api.finish(roundId) : Promise.reject(new Error('geen ronde'))))
+      .then((res) => {
+        setResult(res)
+        api.player(player.id).then(onPlayer).catch(() => {})
+      })
+      .catch((e) => setError((e as Error).message))
+  }, [roundId, player.id, onPlayer])
+
+  // Sterrenjacht timer.
+  useEffect(() => {
+    if (mode !== 'jacht' || phase !== 'play') return
+    const iv = setInterval(() => {
+      const l = Math.max(0, endAt.current - Date.now())
+      setLeft(l)
+      if (l === 0) {
+        clearInterval(iv)
+        finish()
+      }
+    }, 100)
+    return () => clearInterval(iv)
+  }, [mode, phase, finish])
+
+  function nextQuestion(n: number) {
+    let s: Sum
+    if (mode === 'lastig') {
+      if (n >= lastigList.length) return finish()
+      s = lastigList[n]
+    } else {
+      const due = requeue.current.findIndex((r) => r.due <= n)
+      if (due >= 0) {
+        s = requeue.current[due].s
+        requeue.current.splice(due, 1)
+      } else {
+        s = picker()
+      }
+    }
+    setQ(s)
+    setAnswer('')
+    setFeedback(null)
+    qStart.current = Date.now()
+    if (player.role !== 'ouder') setPresence(player.id, `Speelt ${MODE_TITLES[mode] ?? mode}`, `${s.a} × ${s.t}`, roundRef.current)
+  }
+
+  function submit() {
+    if (!q || feedback || phase !== 'play' || answer === '') return
+    const ms = Date.now() - qStart.current
+    const correct = Number(answer) === q.a * q.t
+    const newStreak = correct ? streak + 1 : 0
+    const p = points(correct, ms, newStreak)
+    const n = asked + 1
+    setAsked(n)
+    setStreak(newStreak)
+    setScore(score + p)
+    setLog([...log, { s: q, given: answer, correct }])
+    if (roundId) {
+      const body = { item: q.item, given: answer, ms }
+      pending.current = pending.current.then(() => api.answer(roundId, body).catch(() => {}))
+    }
+    if (correct) {
+      const r = right + 1
+      setRight(r)
+      setFeedback({ good: true, points: p, word: praise() })
+      setBurst(burst + 1)
+      if ([3, 5, 10, 15, 20, 25, 30].includes(newStreak)) {
+        sfx.streak()
+        setBanner(`${newStreak} op een rij!`)
+        setTimeout(() => setBanner(null), 1400)
+      } else sfx.correct()
+      const done = (mode === 'reis' && r >= REIS_GOAL) || (mode === 'lastig' && n >= lastigList.length)
+      setTimeout(() => (done ? finish() : nextQuestion(n)), done ? 700 : 800)
+    } else {
+      sfx.wrong()
+      setFeedback({ good: false, expected: q.a * q.t, word: comfort() })
+      if (mode === 'reis' && !wrongOnce.current.has(q.item)) {
+        wrongOnce.current.add(q.item)
+        requeue.current.push({ s: q, due: n + 3 })
+      }
+      if (mode === 'jacht') setTimeout(() => nextQuestion(n), 1700)
+    }
+  }
+
+  function proceed() {
+    if (!feedback || feedback.good || mode === 'jacht') return
+    if (mode === 'lastig' && asked >= lastigList.length) return finish()
+    nextQuestion(asked)
+  }
+
+  function key(k: string) {
+    if (phase !== 'play') return
+    if (feedback && !feedback.good) {
+      if (k === 'ok') proceed()
+      return
+    }
+    if (feedback) return
+    if (k === 'ok') return submit()
+    sfx.tap()
+    if (k === 'del') setAnswer(answer.slice(0, -1))
+    else if (answer.length < 3) setAnswer(answer === '0' ? k : answer + k)
+  }
+
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (stop) return
+      if (/^[0-9]$/.test(e.key)) key(e.key)
+      else if (e.key === 'Backspace') key('del')
+      else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        key('ok')
+      }
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  })
+
+  const back = () => go(`p/${player.id}/rekenen/tafels`)
+
+  if (error && !result) {
+    return (
+      <div className="page narrow">
+        <TopBar back={back} title="Oeps" />
+        <div className="card empty">Er ging iets mis: {error}. Probeer het nog eens.</div>
+      </div>
+    )
+  }
+
+  if (phase === 'done') {
+    return result ? (
+      <Result player={player} mode={mode} result={result} log={log} again={again} back={back} onPlayer={onPlayer} />
+    ) : (
+      <div className="page narrow"><div className="finish-wait"><Avatar k={player.avatar} size={120} /><div>Even tellen...</div></div></div>
+    )
+  }
+
+  const modeTitle = mode === 'reis' ? 'Regenboogreis' : mode === 'jacht' ? 'Sterrenjacht' : 'Lastige sommen'
+  return (
+    <div className={`page play mode-${mode}`}>
+      <TopBar
+        back={() => (asked > 0 ? setStop(true) : back())}
+        title={modeTitle}
+        right={
+          <div className="score-box">
+            <StarIcon size={26} />
+            <span key={score} className="score-num pulse">{score}</span>
+          </div>
+        }
+      />
+
+      {mode === 'reis' && <RainbowPath player={player} done={right} goal={REIS_GOAL} />}
+      {mode === 'jacht' && <TimerBar left={left} total={JACHT_MS} caught={right} />}
+      {mode === 'lastig' && <Hearts log={log} total={lastigList.length} />}
+
+      <div className="play-area">
+        {phase === 'count' ? (
+          <div className="countdown" key={count}>{count > 0 ? count : 'Start!'}</div>
+        ) : q ? (
+          <div className="play-cols">
+            <div className={`sum-card ${feedback ? (feedback.good ? 'good' : 'bad') : ''}`}>
+              {streak >= 3 && <div className="streak-chip">{streak} op een rij!</div>}
+              <div className="sum">
+                <span>{q.a}</span>
+                <span className="op">×</span>
+                <span>{q.t}</span>
+                <span className="op">=</span>
+                <span className={`answer ${answer ? '' : 'empty'}`}>
+                  {feedback && !feedback.good ? <s>{answer}</s> : answer || <span className="caret" />}
+                </span>
+              </div>
+              {feedback?.good && (
+                <div className="fb good-fb">
+                  <span className="fb-word">{feedback.word}</span>
+                  <span className="fb-points">+{feedback.points}</span>
+                </div>
+              )}
+              {feedback && !feedback.good && (
+                <div className="fb bad-fb">
+                  <div className="fb-word">{feedback.word} <b>{q.a} × {q.t} = {feedback.expected}</b></div>
+                  {mode !== 'jacht' && (
+                    <>
+                      <div className="dots-caption">{q.a} {q.a === 1 ? 'groepje' : 'groepjes'} van {q.t}</div>
+                      <DotGroups a={q.a} t={q.t} />
+                      <button className="big-btn purple" onClick={proceed}>Verder</button>
+                    </>
+                  )}
+                </div>
+              )}
+              {feedback?.good && <Burst key={burst} />}
+            </div>
+            <NumPad onKey={key} disabled={!!feedback && feedback.good} />
+          </div>
+        ) : null}
+        {banner && <div className="streak-banner">{banner}</div>}
+      </div>
+
+      {stop && (
+        <Modal onClose={() => setStop(false)}>
+          <h2>Wil je stoppen?</h2>
+          <p>Je sommen tellen mee voor de tafelkaart, maar sterren krijg je alleen als je het spel afmaakt.</p>
+          <div className="form-actions">
+            <button className="big-btn grey" onClick={back}>Stoppen</button>
+            <button className="big-btn pink" onClick={() => setStop(false)}>Verder spelen</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function Burst() {
+  return (
+    <div className="burst" aria-hidden>
+      {Array.from({ length: 12 }, (_, i) => (
+        <span key={i} style={{ ['--a' as string]: `${i * 30 + Math.random() * 20}deg`, ['--d' as string]: `${70 + Math.random() * 60}px` }}>
+          {i % 3 === 0 ? '★' : '✦'}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function RainbowPath({ player, done, goal }: { player: Player; done: number; goal: number }) {
+  const pct = Math.min(1, done / goal)
+  return (
+    <div className="rainbow-path">
+      <div className="rp-track">
+        <div className="rp-fill" style={{ width: `${pct * 100}%` }} />
+        {Array.from({ length: goal }, (_, i) => (
+          <span key={i} className={`rp-step ${i < done ? 'on' : ''}`} style={{ left: `${((i + 1) / goal) * 100}%` }} />
+        ))}
+      </div>
+      <div className="rp-runner" style={{ left: `${pct * 100}%` }}>
+        <Avatar k={player.avatar} size={74} />
+      </div>
+      <div className="rp-castle">
+        <svg viewBox="0 0 64 64" width="64" height="64">
+          <path d="M8 60V26h8v-8h6v8h6V14h8v14h6v-10h6v8h8v34z" fill="#c9b6ff" stroke="#9b6bff" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M26 60V46a6 6 0 0 1 12 0v14z" fill="#9b6bff" />
+          <path d="M32 14V2l9 4-9 4" fill="#ff6fae" stroke="#ff6fae" strokeWidth="1.5" strokeLinejoin="round" />
+          <circle cx="18" cy="38" r="3" fill="#fff" /><circle cx="46" cy="38" r="3" fill="#fff" />
+        </svg>
+      </div>
+      <div className="rp-count">{done} / {goal}</div>
+    </div>
+  )
+}
+
+function TimerBar({ left, total, caught }: { left: number; total: number; caught: number }) {
+  const pct = left / total
+  const secs = Math.ceil(left / 1000)
+  return (
+    <div className="timer">
+      <div className="timer-track">
+        <div className={`timer-fill ${secs <= 10 ? 'hurry' : ''}`} style={{ width: `${pct * 100}%` }} />
+      </div>
+      <div className="timer-info">
+        <span className={`timer-secs ${secs <= 10 ? 'hurry' : ''}`}><Clock size={26} /> {secs}</span>
+        <span className="caught"><StarIcon size={26} /> {caught} gevangen</span>
+      </div>
+    </div>
+  )
+}
+
+function Hearts({ log, total }: { log: Logged[]; total: number }) {
+  return (
+    <div className="hearts">
+      {Array.from({ length: total }, (_, i) => {
+        const l = log[i]
+        return (
+          <span key={i} className={`heart ${l ? (l.correct ? 'good' : 'bad') : ''}`}>
+            <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 21C5 16 2 12 2 8.5 2 5.5 4.5 3.5 7 3.5c2 0 3.5 1 5 3 1.5-2 3-3 5-3 2.5 0 5 2 5 5 0 3.5-3 7.5-10 12.5z" /></svg>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+function Result({ player, mode, result, log, again, back, onPlayer }: {
+  player: Player; mode: string; result: FinishResult; log: Logged[]; again: () => void; back: () => void; onPlayer: (p: Player) => void
+}) {
+  const r = result.round
+  const [shown, setShown] = useState(0)
+  const [count, setCount] = useState(0)
+  const [reveal, setReveal] = useState<string[]>([])
+  const nextU = useUnicorn(result.next_unicorn?.key)
+
+  useEffect(() => {
+    const timers: number[] = []
+    for (let i = 0; i < r.stars; i++) {
+      timers.push(window.setTimeout(() => {
+        setShown(i + 1)
+        sfx.star(i)
+      }, 600 + i * 550))
+    }
+    const t0 = Date.now()
+    const iv = window.setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / 1200)
+      setCount(Math.round(r.score * (1 - Math.pow(1 - k, 3))))
+      if (k >= 1) clearInterval(iv)
+    }, 30)
+    const after = 700 + r.stars * 550
+    if (r.stars >= 2 || result.record) timers.push(window.setTimeout(() => confetti(r.stars === 3 ? 200 : 110), after))
+    if (result.new_unicorns.length > 0) {
+      timers.push(window.setTimeout(() => {
+        setReveal(result.new_unicorns)
+        sfx.fanfare()
+        confetti(220)
+      }, after + 900))
+    }
+    return () => {
+      timers.forEach(clearTimeout)
+      clearInterval(iv)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && reveal.length === 0) again()
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [reveal, again])
+
+  const title = r.stars === 3 ? 'Fantastisch!' : r.stars === 2 ? 'Goed gedaan!' : r.stars === 1 ? 'Goed geoefend!' : 'Probeer het nog eens!'
+  const wrong = log.filter((l) => !l.correct)
+  const uniqueWrong = [...new Map(wrong.map((l) => [l.s.item, l.s])).values()]
+  const mins = Math.floor(r.duration_ms / 60000)
+  const sec = Math.round((r.duration_ms % 60000) / 1000)
+  const need = result.next_unicorn ? result.next_unicorn.need - result.total_stars : 0
+  const catalog = useContext(CatalogContext)
+  const prevNeed = Math.max(0, ...catalog.filter((u) => u.need <= result.total_stars).map((u) => u.need))
+
+  return (
+    <div className="page narrow result">
+      <TopBar back={back} title="Klaar!" />
+      <div className="card result-card">
+        <div className="result-top">
+          <Avatar k={player.avatar} size={120} />
+          <div>
+            <h1 className="result-title">{title}</h1>
+            <div className="result-sub">{player.name}, je hebt {r.correct} {r.correct === 1 ? 'som' : 'sommen'} goed!</div>
+          </div>
+        </div>
+        <div className="result-stars">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={`rs ${i < shown ? 'on' : ''}`}><StarIcon size={78} filled={i < shown} /></span>
+          ))}
+        </div>
+        <div className="result-score">
+          <span className="rs-label">Punten</span>
+          <span className="rs-num">{count}</span>
+          {result.record && <span className="record-ribbon">{result.prev_best > 0 ? 'Nieuw record!' : 'Je eerste score!'}</span>}
+          {!result.record && result.prev_best > 0 && <span className="rs-best">Record: {result.prev_best}</span>}
+        </div>
+        <div className="result-stats">
+          <span className="stat good">✓ {r.correct} goed</span>
+          <span className="stat bad">✗ {r.mistakes} {r.mistakes === 1 ? 'foutje' : 'foutjes'}</span>
+          <span className="stat"><Rainbow size={26} /> {r.best_streak} op een rij</span>
+          {r.avg_ms > 0 && <span className="stat"><Clock size={20} /> {secs(r.avg_ms)} per som</span>}
+          {mode !== 'jacht' && <span className="stat">{mins > 0 ? `${mins} min ` : ''}{sec} sec in totaal</span>}
+        </div>
+        {uniqueWrong.length > 0 && (
+          <div className="result-wrong">
+            <div className="rw-title">Deze sommen oefenen we nog een keer:</div>
+            <div className="rw-list">
+              {uniqueWrong.map((s) => (
+                <span key={s.item} className="rw-chip">{s.a} × {s.t} = <b>{s.a * s.t}</b></span>
+              ))}
+            </div>
+          </div>
+        )}
+        {result.next_unicorn && nextU && (
+          <div className="next-unicorn">
+            <Unicorn u={nextU} size={64} locked />
+            <div className="nu-text">
+              <div>Nog <b>{need}</b> {need === 1 ? 'ster' : 'sterren'} tot een nieuwe eenhoorn!</div>
+              <div className="nu-bar"><div style={{ width: `${Math.min(100, ((result.total_stars - prevNeed) / Math.max(1, result.next_unicorn.need - prevNeed)) * 100)}%` }} /></div>
+            </div>
+          </div>
+        )}
+        <div className="form-actions wrap">
+          <button className="big-btn pink" onClick={again}>Nog een keer!</button>
+          <button className="big-btn purple" onClick={back}>Ander spel</button>
+          <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels/kaart`)}>Tafelkaart</button>
+        </div>
+      </div>
+      {reveal.length > 0 && (
+        <NewUnicorn
+          k={reveal[0]}
+          onClose={() => setReveal(reveal.slice(1))}
+          onChoose={async () => {
+            try {
+              const p = await api.updatePlayer(player.id, { name: player.name, groep: player.groep, avatar: reveal[0] })
+              onPlayer(p)
+            } catch { /* keep the old one */ }
+            setReveal(reveal.slice(1))
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function NewUnicorn({ k, onClose, onChoose }: { k: string; onClose: () => void; onChoose: () => void }) {
+  const u = useUnicorn(k)
+  return (
+    <Modal onClose={onClose}>
+      <div className="reveal">
+        <div className="reveal-rays" />
+        <div className="reveal-title">Je hebt een nieuwe eenhoorn!</div>
+        <Unicorn u={u} size={200} className="reveal-unicorn" />
+        <div className="reveal-name">{u?.name}</div>
+        <div className="form-actions wrap">
+          <button className="big-btn pink" onClick={onChoose}>Dit is nu mijn eenhoorn</button>
+          <button className="big-btn grey" onClick={onClose}>Mooi!</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

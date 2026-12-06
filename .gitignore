@@ -1,0 +1,13 @@
+# runtime data (NAS) and local test data
+/data/
+.env
+# never commit credentials (the Drive backup key lives in <data dir>/settings/)
+settings/
+backup.json
+*.pem
+# frontend build output (embedded at build time); keep the placeholder so `go build` works
+frontend/node_modules/
+frontend/dist/*
+!frontend/dist/.gitkeep
+# binary
+/am-basisschool

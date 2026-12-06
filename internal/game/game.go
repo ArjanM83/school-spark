@@ -1,0 +1,260 @@
+// Package game holds the rules that do not depend on storage: which
+// exercises exist and how an answer is checked, how many points an answer
+// is worth, how many stars a round earns, the unicorns a player can
+// collect, and how well a player masters each item.
+//
+// An exercise is identified by a key ("tafels"). Every answer is stored
+// with an item key that the exercise understands ("3x7": three times the
+// table of seven). New exercises (spelling, adding up to 100, telling the
+// time) register here with their own checker; storage, rounds, points,
+// stars and the scoreboard work for every exercise alike.
+package game
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"strconv"
+	"strings"
+)
+
+// Exercise checks answers for one kind of practice.
+type Exercise struct {
+	Key     string
+	Subject string // "rekenen" or "taal"
+	Title   string
+	// Check returns whether given is right for item, and the right answer.
+	// ok is false when the item itself is not valid for this exercise.
+	Check func(item, given string) (correct bool, expected string, ok bool)
+}
+
+// Exercises is the registry of exercises the server can check.
+var Exercises = map[string]Exercise{
+	"tafels": {Key: "tafels", Subject: "rekenen", Title: "Keersommen (tafels)", Check: checkTafel},
+}
+
+// ParseTafel splits a tables item "AxT" (A times the table of T).
+func ParseTafel(item string) (a, t int, err error) {
+	parts := strings.Split(strings.ToLower(strings.TrimSpace(item)), "x")
+	if len(parts) != 2 {
+		return 0, 0, fmt.Errorf("item %q is not of the form AxT", item)
+	}
+	a, err1 := strconv.Atoi(parts[0])
+	t, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil || a < 0 || a > 12 || t < 1 || t > 12 {
+		return 0, 0, fmt.Errorf("item %q is out of range", item)
+	}
+	return a, t, nil
+}
+
+func checkTafel(item, given string) (bool, string, bool) {
+	a, t, err := ParseTafel(item)
+	if err != nil {
+		return false, "", false
+	}
+	expected := strconv.Itoa(a * t)
+	return strings.TrimSpace(given) == expected, expected, true
+}
+
+// Modes are the ways to play a round. The names are shown in the game.
+var Modes = map[string]string{
+	"reis":   "Regenboogreis",
+	"jacht":  "Sterrenjacht",
+	"lastig": "Lastige sommen",
+	"toets4": "Toets groep 4",
+	"toets5": "Toets groep 5",
+}
+
+// Toets is a times-tables test: a fixed list of sums, a time limit per sum
+// and a number of mistakes that is still allowed. A sum answered after the
+// limit counts as wrong. The test is passed when every sum was answered
+// with at most MaxMistakes wrong. LimitMS and MaxMistakes are defaults;
+// the parent can change them (stored in the settings table).
+type Toets struct {
+	Key         string `json:"key"`
+	Title       string `json:"title"`
+	Groep       int    `json:"groep"`
+	Tables      []int  `json:"tables"` // every sum of these tables
+	Focus       []int  `json:"focus"`  // with Extra: all sums of Focus plus Extra sums from Tables
+	Extra       int    `json:"extra"`
+	LimitMS     int    `json:"limit_ms"`
+	MaxMistakes int    `json:"max_mistakes"`
+}
+
+// Toetsen are the tests, by mode key.
+var Toetsen = map[string]Toets{
+	"toets4": {Key: "toets4", Title: "Tafeltoets groep 4", Groep: 4, Tables: []int{1, 2, 3, 4, 5, 10}, LimitMS: 4000},
+	"toets5": {Key: "toets5", Title: "Tafeltoets groep 5", Groep: 5, Tables: []int{1, 2, 3, 4, 5, 10}, Focus: []int{6, 7, 8, 9}, Extra: 20, LimitMS: 4000},
+}
+
+// ToetsKeys is the display order of the tests.
+var ToetsKeys = []string{"toets4", "toets5"}
+
+// IsToets reports whether a mode is a test.
+func IsToets(mode string) bool { _, ok := Toetsen[mode]; return ok }
+
+// Sums returns the shuffled list of items of a test: every sum A x T with
+// A 1..10 for the tables (or the focus tables plus Extra random sums of the
+// other tables). Two sums of the same table never follow each other when
+// that can be avoided.
+func (t Toets) Sums(rnd *rand.Rand) []string {
+	all := func(tables []int) []string {
+		var out []string
+		for _, tb := range tables {
+			for a := 1; a <= 10; a++ {
+				out = append(out, fmt.Sprintf("%dx%d", a, tb))
+			}
+		}
+		return out
+	}
+	var items []string
+	if len(t.Focus) > 0 {
+		items = all(t.Focus)
+		rest := all(t.Tables)
+		rnd.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })
+		items = append(items, rest[:min(t.Extra, len(rest))]...)
+	} else {
+		items = all(t.Tables)
+	}
+	rnd.Shuffle(len(items), func(i, j int) { items[i], items[j] = items[j], items[i] })
+	table := func(it string) string { return it[strings.Index(it, "x")+1:] }
+	for i := 1; i < len(items); i++ {
+		if table(items[i]) != table(items[i-1]) {
+			continue
+		}
+		for j := i + 1; j < len(items); j++ {
+			if table(items[j]) != table(items[i-1]) && (j+1 >= len(items) || table(items[i]) != table(items[j+1])) {
+				items[i], items[j] = items[j], items[i]
+				break
+			}
+		}
+	}
+	return items
+}
+
+// ToetsStars: 3 for passing, otherwise 2 for two thirds right and 1 for a
+// third right.
+func ToetsStars(passed bool, correct, total int) int {
+	switch {
+	case passed:
+		return 3
+	case total > 0 && correct*3 >= total*2:
+		return 2
+	case total > 0 && correct*3 >= total:
+		return 1
+	}
+	return 0
+}
+
+// Points returns what a correct answer is worth: 10, plus a speed bonus,
+// plus a bonus for a streak of three or more correct answers in a row
+// (streak includes this answer). A wrong answer is worth nothing.
+func Points(correct bool, ms int64, streak int) int {
+	if !correct {
+		return 0
+	}
+	p := 10
+	switch {
+	case ms <= 2500:
+		p += 5
+	case ms <= 4500:
+		p += 3
+	case ms <= 8000:
+		p++
+	}
+	if streak >= 3 {
+		p += min(streak, 10)
+	}
+	return p
+}
+
+// Stars returns 0 to 3 stars for a finished round.
+//
+//   - reis (15 correct answers needed, a wrong one comes back later):
+//     3 stars with at most 1 mistake, 2 with at most 4, otherwise 1.
+//   - jacht (one minute, as many as possible): 3 stars from 12 correct,
+//     2 from 7, 1 from 1.
+//   - lastig (10 tricky sums): 3 stars without mistakes, 2 with at most 2,
+//     otherwise 1.
+func Stars(mode string, correct, mistakes int) int {
+	if correct == 0 {
+		return 0
+	}
+	switch mode {
+	case "jacht":
+		switch {
+		case correct >= 12:
+			return 3
+		case correct >= 7:
+			return 2
+		}
+		return 1
+	case "lastig":
+		switch {
+		case mistakes == 0:
+			return 3
+		case mistakes <= 2:
+			return 2
+		}
+		return 1
+	default:
+		switch {
+		case mistakes <= 1:
+			return 3
+		case mistakes <= 4:
+			return 2
+		}
+		return 1
+	}
+}
+
+// Unicorn is one collectible unicorn. The frontend draws it from these
+// colours; Need is the number of stars (over all rounds) that unlocks it.
+type Unicorn struct {
+	Key       string   `json:"key"`
+	Name      string   `json:"name"`
+	Need      int      `json:"need"`
+	Body      string   `json:"body"`
+	Snout     string   `json:"snout"`
+	Mane      []string `json:"mane"`
+	Horn      string   `json:"horn"`
+	Accessory string   `json:"accessory"` // "", "star", "flower", "bow", "glasses", "crown", "moon", "heart"
+	Wings     bool     `json:"wings"`
+}
+
+// Unicorns is the stable, in order of unlocking. Keys are stored; never
+// rename one.
+var Unicorns = []Unicorn{
+	{Key: "sterretje", Name: "Sterretje", Need: 0, Body: "#fff7fb", Snout: "#ffe3ef", Mane: []string{"#ff8fc7", "#c08bff", "#7cc8ff"}, Horn: "#ffd45c", Accessory: "star"},
+	{Key: "wolkje", Name: "Wolkje", Need: 3, Body: "#f1f6ff", Snout: "#dfeaff", Mane: []string{"#9fd3ff", "#c9e8ff", "#7aa8ff"}, Horn: "#ffe48a"},
+	{Key: "regenboog", Name: "Regenboog", Need: 7, Body: "#ffffff", Snout: "#fff0d9", Mane: []string{"#ff5f7e", "#ffa53b", "#ffe14d", "#5fdc8a", "#4fb4ff", "#a77bff"}, Horn: "#ffd45c", Accessory: "heart"},
+	{Key: "bloesem", Name: "Bloesem", Need: 12, Body: "#fff0f5", Snout: "#ffdbe8", Mane: []string{"#ff9ec4", "#ffc4dc", "#ff6fa6"}, Horn: "#ffcf73", Accessory: "flower"},
+	{Key: "glitter", Name: "Glitter", Need: 18, Body: "#f6ecff", Snout: "#ead6ff", Mane: []string{"#c77dff", "#ff7de9", "#7d8bff"}, Horn: "#f2f2ff", Accessory: "bow"},
+	{Key: "zonnestraal", Name: "Zonnestraal", Need: 25, Body: "#fffbea", Snout: "#fff0b8", Mane: []string{"#ffb703", "#fb8500", "#ffd166"}, Horn: "#ff9f1c"},
+	{Key: "snoepje", Name: "Snoepje", Need: 33, Body: "#e9fff7", Snout: "#d0fbe9", Mane: []string{"#ff7eb6", "#7ee0c3", "#ffd6ea"}, Horn: "#ff9cc8", Accessory: "glasses"},
+	{Key: "maanlicht", Name: "Maanlicht", Need: 42, Body: "#e8ebff", Snout: "#d3d8ff", Mane: []string{"#4b4ba8", "#7f7fe0", "#c3c8ff"}, Horn: "#fff3a6", Accessory: "moon"},
+	{Key: "ijskristal", Name: "IJskristal", Need: 52, Body: "#effcff", Snout: "#d7f6ff", Mane: []string{"#5fd0ff", "#b5f0ff", "#8a9bff"}, Horn: "#d9f7ff", Wings: true},
+	{Key: "aurora", Name: "Aurora", Need: 64, Body: "#fdf2ff", Snout: "#f6dcff", Mane: []string{"#00d4a8", "#7b6cff", "#ff6ec7", "#4fc3ff"}, Horn: "#fff", Accessory: "star", Wings: true},
+	{Key: "kosmos", Name: "Kosmos", Need: 78, Body: "#2e2a5a", Snout: "#433d7a", Mane: []string{"#ff79c6", "#8be9fd", "#bd93f9", "#f1fa8c"}, Horn: "#f1fa8c", Accessory: "moon", Wings: true},
+	{Key: "koningin", Name: "Koningin Goudhoorn", Need: 95, Body: "#fffaf0", Snout: "#fff0d0", Mane: []string{"#ffcc33", "#ff8fc7", "#c08bff", "#ffcc33"}, Horn: "#ffbf00", Accessory: "crown", Wings: true},
+}
+
+// UnlockedBy returns the keys of the unicorns that total stars unlock.
+func UnlockedBy(stars int) []string {
+	var keys []string
+	for _, u := range Unicorns {
+		if stars >= u.Need {
+			keys = append(keys, u.Key)
+		}
+	}
+	return keys
+}
+
+// UnicornByKey finds a unicorn; ok is false for an unknown key.
+func UnicornByKey(key string) (Unicorn, bool) {
+	for _, u := range Unicorns {
+		if u.Key == key {
+			return u, true
+		}
+	}
+	return Unicorn{}, false
+}

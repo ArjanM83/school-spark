@@ -1,0 +1,9 @@
+{
+  "name": "AM Basisschool",
+  "short_name": "Basisschool",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3e8ff",
+  "theme_color": "#c9a7ff",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

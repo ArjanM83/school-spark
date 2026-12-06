@@ -1,0 +1,113 @@
+package game
+
+import (
+	"math/rand/v2"
+	"testing"
+)
+
+func TestCheckTafel(t *testing.T) {
+	ok, exp, valid := Exercises["tafels"].Check("3x7", " 21 ")
+	if !ok || exp != "21" || !valid {
+		t.Fatalf("3x7=21: got %v %q %v", ok, exp, valid)
+	}
+	if ok, _, _ := Exercises["tafels"].Check("3x7", "24"); ok {
+		t.Fatal("3x7=24 must be wrong")
+	}
+	if _, _, valid := Exercises["tafels"].Check("3*7", "21"); valid {
+		t.Fatal("3*7 is not a valid item")
+	}
+}
+
+func TestPointsAndStars(t *testing.T) {
+	if p := Points(true, 2000, 1); p != 15 {
+		t.Fatalf("fast first answer: %d", p)
+	}
+	if p := Points(true, 9000, 4); p != 14 {
+		t.Fatalf("slow answer, streak 4: %d", p)
+	}
+	if p := Points(false, 1000, 0); p != 0 {
+		t.Fatalf("wrong answer: %d", p)
+	}
+	cases := []struct {
+		mode              string
+		correct, mistakes int
+		want              int
+	}{
+		{"reis", 15, 1, 3}, {"reis", 15, 4, 2}, {"reis", 15, 5, 1}, {"reis", 0, 3, 0},
+		{"jacht", 12, 5, 3}, {"jacht", 7, 0, 2}, {"jacht", 1, 0, 1},
+		{"lastig", 10, 0, 3}, {"lastig", 10, 2, 2}, {"lastig", 10, 3, 1},
+	}
+	for _, c := range cases {
+		if got := Stars(c.mode, c.correct, c.mistakes); got != c.want {
+			t.Errorf("Stars(%s,%d,%d)=%d want %d", c.mode, c.correct, c.mistakes, got, c.want)
+		}
+	}
+}
+
+func TestMastery(t *testing.T) {
+	at := []Attempt{
+		{Item: "3x7", Correct: false, MS: 5000}, {Item: "3x7", Correct: false, MS: 5000}, {Item: "3x7", Correct: true, MS: 4000},
+		{Item: "2x5", Correct: true, MS: 1500}, {Item: "2x5", Correct: true, MS: 2000}, {Item: "2x5", Correct: true, MS: 1800},
+		{Item: "4x4", Correct: true, MS: 7000},
+		{Item: "6x2", Correct: true, MS: 3000}, {Item: "6x2", Correct: false, MS: 3000}, {Item: "6x2", Correct: true, MS: 3000}, {Item: "6x2", Correct: true, MS: 3000},
+	}
+	cells := Mastery(at)
+	want := map[string]string{"3x7": LevelHard, "2x5": LevelSuper, "4x4": LevelPractice, "6x2": LevelPractice}
+	for item, lvl := range want {
+		if cells[item].Level != lvl {
+			t.Errorf("%s: level %s want %s", item, cells[item].Level, lvl)
+		}
+	}
+	tr := Tricky(cells)
+	if len(tr) != 3 || tr[0].Item != "3x7" {
+		t.Fatalf("tricky order: %+v", tr)
+	}
+}
+
+func TestUnicornsOrdered(t *testing.T) {
+	seen := map[string]bool{}
+	for i, u := range Unicorns {
+		if seen[u.Key] {
+			t.Fatalf("duplicate key %s", u.Key)
+		}
+		seen[u.Key] = true
+		if i > 0 && u.Need <= Unicorns[i-1].Need {
+			t.Fatalf("%s must need more stars than %s", u.Key, Unicorns[i-1].Key)
+		}
+	}
+	if Unicorns[0].Need != 0 {
+		t.Fatal("the first unicorn is free")
+	}
+}
+
+func TestToetsSums(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(1, 2))
+	g4 := Toetsen["toets4"].Sums(rnd)
+	if len(g4) != 60 {
+		t.Fatalf("toets4 has %d sums", len(g4))
+	}
+	seen := map[string]bool{}
+	for _, it := range g4 {
+		if seen[it] {
+			t.Fatalf("duplicate %s", it)
+		}
+		seen[it] = true
+		if _, tb, err := ParseTafel(it); err != nil || tb == 6 || tb == 7 || tb == 8 || tb == 9 {
+			t.Fatalf("bad item %s", it)
+		}
+	}
+	g5 := Toetsen["toets5"].Sums(rnd)
+	focus := 0
+	for _, it := range g5 {
+		_, tb, _ := ParseTafel(it)
+		if tb >= 6 && tb <= 9 {
+			focus++
+		}
+	}
+	if len(g5) != 60 || focus != 40 {
+		t.Fatalf("toets5: %d sums, %d focus", len(g5), focus)
+	}
+	if ToetsStars(true, 60, 60) != 3 || ToetsStars(false, 40, 60) != 2 || ToetsStars(false, 20, 60) != 1 || ToetsStars(false, 5, 60) != 0 {
+		t.Fatal("toets stars")
+	}
+}

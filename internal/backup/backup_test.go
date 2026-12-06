@@ -1,0 +1,82 @@
+package backup
+
+import (
+	"archive/zip"
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/ArjanM83/am-basisschool/internal/app"
+	"github.com/ArjanM83/am-basisschool/internal/store"
+)
+
+func TestKeep(t *testing.T) {
+	loc := app.Location()
+	now := time.Date(2027, 3, 20, 10, 0, 0, 0, loc)
+	var names []string
+	for d := time.Date(2026, 1, 1, 0, 0, 0, 0, loc); !d.After(now); d = d.AddDate(0, 0, 1) {
+		if d.Day() == 1 && d.Month() == 6 {
+			continue // no backup on 1 June: the 2nd is the first of that month
+		}
+		names = append(names, NameFor(d))
+	}
+	names = append(names, "notes.txt")
+	keep := Keep(names, now)
+	want := map[string]bool{
+		"2027_03_20_AM_Basisschool.zip": true,  // today
+		"2027_03_07_AM_Basisschool.zip": true,  // 14th day back
+		"2027_03_06_AM_Basisschool.zip": false, // 15th day back
+		"2027_03_01_AM_Basisschool.zip": true,  // first of this month
+		"2026_06_02_AM_Basisschool.zip": true,  // earliest of June
+		"2026_06_03_AM_Basisschool.zip": false,
+		"2026_04_01_AM_Basisschool.zip": true,  // 12th month back
+		"2026_03_01_AM_Basisschool.zip": false, // 13th month back
+		"notes.txt":                     true,
+	}
+	for n, w := range want {
+		if keep[n] != w {
+			t.Errorf("keep[%s] = %v, want %v", n, keep[n], w)
+		}
+	}
+}
+
+func TestZip(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "AM_DB.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.CreatePlayer(store.PlayerInput{Name: "Testkind", Groep: 4}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := Zip(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(zr.File) != 1 || zr.File[0].Name != "Database/AM_DB.db" {
+		t.Fatalf("zip content: %v", zr.File)
+	}
+	f, _ := zr.File[0].Open()
+	db, _ := io.ReadAll(f)
+	restored := filepath.Join(dir, "restored.db")
+	if err := os.WriteFile(restored, db, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st2, err := store.Open(restored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st2.Close()
+	ps, err := st2.ListPlayers()
+	if err != nil || len(ps) != 1 || ps[0].Name != "Testkind" {
+		t.Fatalf("restored players: %v %v", ps, err)
+	}
+}

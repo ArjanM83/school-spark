@@ -1,0 +1,247 @@
+package store
+
+import (
+	"sort"
+	"strconv"
+	"time"
+
+	"github.com/ArjanM83/am-basisschool/internal/app"
+	"github.com/ArjanM83/am-basisschool/internal/game"
+)
+
+// Stat summarises a set of answers. MedianMS is the median time of the
+// right answers: wrong answers and timeouts say little about speed.
+type Stat struct {
+	Answers  int     `json:"answers"`
+	Correct  int     `json:"correct"`
+	Accuracy float64 `json:"accuracy"` // 0..1
+	MedianMS int64   `json:"median_ms"`
+}
+
+// DayStat is one practice day.
+type DayStat struct {
+	Day string `json:"day"`
+	Stat
+	Rounds  int     `json:"rounds"`
+	Minutes float64 `json:"minutes"` // time spent answering
+}
+
+// TableStat is one times table; Early and Late are the first and second
+// half of its answers, to see whether it gets better.
+type TableStat struct {
+	Table int `json:"table"`
+	Stat
+	Early  Stat           `json:"early"`
+	Late   Stat           `json:"late"`
+	Levels map[string]int `json:"levels"`
+}
+
+// ItemStat is one sum.
+type ItemStat struct {
+	Item string `json:"item"`
+	Stat
+	Level  string `json:"level"`
+	Recent []bool `json:"recent"`
+	// RecentMS is the median time of the latest (up to 5) right answers.
+	RecentMS int64 `json:"recent_ms"`
+}
+
+// Insights is the parent's view of how a child is doing.
+type Insights struct {
+	Player   Player      `json:"player"`
+	Exercise string      `json:"exercise"`
+	Total    Stat        `json:"total"`
+	Days     int         `json:"days"`
+	Rounds   int         `json:"rounds"`
+	Minutes  float64     `json:"minutes"`
+	First    string      `json:"first"`
+	Last     string      `json:"last"`
+	Last7    Stat        `json:"last7"`
+	Prev7    Stat        `json:"prev7"`
+	Daily    []DayStat   `json:"daily"`
+	Tables   []TableStat `json:"tables"`
+	Items    []ItemStat  `json:"items"`
+	Slow     []ItemStat  `json:"slow"`
+	Missed   []ItemStat  `json:"missed"`
+	Toetsen  []Round     `json:"toetsen"`
+	Recent   []Round     `json:"recent_rounds"`
+}
+
+type row struct {
+	round   int64
+	item    string
+	correct bool
+	ms      int64
+	at      string
+}
+
+func stat(rows []row) Stat {
+	s := Stat{Answers: len(rows)}
+	var ms []int64
+	for _, r := range rows {
+		if r.correct {
+			s.Correct++
+			ms = append(ms, r.ms)
+		}
+	}
+	if s.Answers > 0 {
+		s.Accuracy = float64(s.Correct) / float64(s.Answers)
+	}
+	s.MedianMS = median(ms)
+	return s
+}
+
+func median(v []int64) int64 {
+	if len(v) == 0 {
+		return 0
+	}
+	c := append([]int64(nil), v...)
+	sort.Slice(c, func(i, j int) bool { return c[i] < c[j] })
+	if len(c)%2 == 1 {
+		return c[len(c)/2]
+	}
+	return (c[len(c)/2-1] + c[len(c)/2]) / 2
+}
+
+// Insights builds the parent's view for a player and exercise.
+func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
+	p, err := s.GetPlayer(playerID)
+	if err != nil {
+		return Insights{}, err
+	}
+	out := Insights{Player: p, Exercise: exercise, Daily: []DayStat{}, Tables: []TableStat{}, Items: []ItemStat{},
+		Slow: []ItemStat{}, Missed: []ItemStat{}}
+	q, err := s.db.Query(`SELECT round_id, item, correct, ms, at FROM answers WHERE player_id = ? AND exercise = ? ORDER BY id`, playerID, exercise)
+	if err != nil {
+		return out, err
+	}
+	var all []row
+	for q.Next() {
+		var r row
+		if err := q.Scan(&r.round, &r.item, &r.correct, &r.ms, &r.at); err != nil {
+			q.Close()
+			return out, err
+		}
+		all = append(all, r)
+	}
+	q.Close()
+
+	out.Total = stat(all)
+	if len(all) > 0 {
+		out.First, out.Last = all[0].at, all[len(all)-1].at
+	}
+	t := app.Now()
+	d7 := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location()).AddDate(0, 0, -6).Format("2006-01-02")
+	d14 := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location()).AddDate(0, 0, -13).Format("2006-01-02")
+	var last7, prev7 []row
+	byDay := map[string][]row{}
+	byTable := map[int][]row{}
+	byItem := map[string][]row{}
+	rounds := map[int64]bool{}
+	var dayOrder []string
+	for _, r := range all {
+		day := r.at[:10]
+		if _, ok := byDay[day]; !ok {
+			dayOrder = append(dayOrder, day)
+		}
+		byDay[day] = append(byDay[day], r)
+		if day >= d7 {
+			last7 = append(last7, r)
+		} else if day >= d14 {
+			prev7 = append(prev7, r)
+		}
+		if _, tb, err := game.ParseTafel(r.item); err == nil {
+			byTable[tb] = append(byTable[tb], r)
+		}
+		byItem[r.item] = append(byItem[r.item], r)
+		rounds[r.round] = true
+		out.Minutes += float64(r.ms) / 60000
+	}
+	out.Last7, out.Prev7 = stat(last7), stat(prev7)
+	out.Days = len(dayOrder)
+	for _, day := range dayOrder {
+		rs := byDay[day]
+		ds := DayStat{Day: day, Stat: stat(rs)}
+		seen := map[int64]bool{}
+		for _, r := range rs {
+			seen[r.round] = true
+			ds.Minutes += float64(r.ms) / 60000
+		}
+		ds.Rounds = len(seen)
+		out.Daily = append(out.Daily, ds)
+	}
+
+	attempts := make([]game.Attempt, len(all))
+	for i, r := range all {
+		attempts[i] = game.Attempt{Item: r.item, Correct: r.correct, MS: r.ms, At: r.at}
+	}
+	cells := game.Mastery(attempts)
+	for tb := 1; tb <= 10; tb++ {
+		rs := byTable[tb]
+		if len(rs) == 0 {
+			continue
+		}
+		ts := TableStat{Table: tb, Stat: stat(rs), Levels: map[string]int{}}
+		if len(rs) >= 6 {
+			ts.Early, ts.Late = stat(rs[:len(rs)/2]), stat(rs[len(rs)/2:])
+		}
+		for a := 1; a <= 10; a++ {
+			if c, ok := cells[itemKey(a, tb)]; ok {
+				ts.Levels[c.Level]++
+			} else {
+				ts.Levels[game.LevelNew]++
+			}
+		}
+		out.Tables = append(out.Tables, ts)
+	}
+	for item, rs := range byItem {
+		is := ItemStat{Item: item, Stat: stat(rs)}
+		if c, ok := cells[item]; ok {
+			is.Level, is.Recent = c.Level, c.Recent
+		}
+		var recent []int64
+		for i := len(rs) - 1; i >= 0 && len(recent) < 5; i-- {
+			if rs[i].correct {
+				recent = append(recent, rs[i].ms)
+			}
+		}
+		is.RecentMS = median(recent)
+		out.Items = append(out.Items, is)
+	}
+	sort.Slice(out.Items, func(i, j int) bool { return out.Items[i].Item < out.Items[j].Item })
+	for _, is := range out.Items {
+		if is.RecentMS > 0 && is.Correct >= 2 {
+			out.Slow = append(out.Slow, is)
+		}
+		if is.Answers > is.Correct {
+			out.Missed = append(out.Missed, is)
+		}
+	}
+	sort.Slice(out.Slow, func(i, j int) bool { return out.Slow[i].RecentMS > out.Slow[j].RecentMS })
+	sort.Slice(out.Missed, func(i, j int) bool {
+		a, b := out.Missed[i], out.Missed[j]
+		if a.Accuracy != b.Accuracy {
+			return a.Accuracy < b.Accuracy
+		}
+		return a.Answers-a.Correct > b.Answers-b.Correct
+	})
+	out.Slow = out.Slow[:min(10, len(out.Slow))]
+	out.Missed = out.Missed[:min(10, len(out.Missed))]
+
+	if out.Recent, err = s.Rounds(playerID, exercise, "", "", 30); err != nil {
+		return out, err
+	}
+	out.Rounds = len(rounds)
+	out.Toetsen = []Round{}
+	for _, k := range game.ToetsKeys {
+		rs, err := s.Rounds(playerID, exercise, k, "", 100)
+		if err != nil {
+			return out, err
+		}
+		out.Toetsen = append(out.Toetsen, rs...)
+	}
+	sort.Slice(out.Toetsen, func(i, j int) bool { return out.Toetsen[i].ID > out.Toetsen[j].ID })
+	return out, nil
+}
+
+func itemKey(a, t int) string { return strconv.Itoa(a) + "x" + strconv.Itoa(t) }

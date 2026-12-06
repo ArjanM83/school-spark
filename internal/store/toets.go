@@ -1,0 +1,199 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/ArjanM83/am-basisschool/internal/game"
+)
+
+// ToetsSettings are stored in the settings of a test round: the sums in
+// the order they are asked, the time limit per sum and the mistakes allowed.
+type ToetsSettings struct {
+	Sums        []string `json:"sums"`
+	LimitMS     int      `json:"limit_ms"`
+	MaxMistakes int      `json:"max_mistakes"`
+}
+
+// ToetsInfo is a test with its current settings and prize, for the GUI.
+type ToetsInfo struct {
+	game.Toets
+	Count int   `json:"count"` // number of sums
+	Prize Prize `json:"prize"`
+}
+
+// Prize is what a child gets for passing a test (set by the parent).
+type Prize struct {
+	Title    string `json:"title"`
+	HasImage bool   `json:"has_image"`
+	Updated  string `json:"updated"`
+}
+
+func (s *Store) setting(key string, v any) (bool, error) {
+	var raw string
+	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, json.Unmarshal([]byte(raw), v)
+}
+
+func (s *Store) putSetting(key string, v any) error {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, string(raw))
+	return err
+}
+
+// Toets returns a test with the limit and mistakes the parent chose.
+func (s *Store) Toets(mode string) (game.Toets, error) {
+	t, ok := game.Toetsen[mode]
+	if !ok {
+		return t, fmt.Errorf("onbekende toets %q", mode)
+	}
+	var c struct {
+		LimitMS     int `json:"limit_ms"`
+		MaxMistakes int `json:"max_mistakes"`
+	}
+	found, err := s.setting("toets."+mode, &c)
+	if err != nil {
+		return t, err
+	}
+	if found {
+		t.LimitMS, t.MaxMistakes = c.LimitMS, c.MaxMistakes
+	}
+	return t, nil
+}
+
+// SetToets changes the time limit and the mistakes allowed of a test.
+func (s *Store) SetToets(mode string, limitMS, maxMistakes int) error {
+	if !game.IsToets(mode) {
+		return fmt.Errorf("onbekende toets %q", mode)
+	}
+	if limitMS < 1000 || limitMS > 30000 {
+		return errors.New("de tijd per som moet tussen 1 en 30 seconden liggen")
+	}
+	if maxMistakes < 0 || maxMistakes > 30 {
+		return errors.New("het aantal toegestane fouten moet tussen 0 en 30 liggen")
+	}
+	return s.putSetting("toets."+mode, map[string]int{"limit_ms": limitMS, "max_mistakes": maxMistakes})
+}
+
+// Toetsen returns every test with settings and prize, in display order.
+func (s *Store) Toetsen() ([]ToetsInfo, error) {
+	out := []ToetsInfo{}
+	for _, k := range game.ToetsKeys {
+		t, err := s.Toets(k)
+		if err != nil {
+			return nil, err
+		}
+		count := len(t.Tables) * 10
+		if len(t.Focus) > 0 {
+			count = len(t.Focus)*10 + t.Extra
+		}
+		p, err := s.Prize(k)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ToetsInfo{Toets: t, Count: count, Prize: p})
+	}
+	return out, nil
+}
+
+// Prize returns the prize of a test (empty when none is set).
+func (s *Store) Prize(toets string) (Prize, error) {
+	var p Prize
+	err := s.db.QueryRow(`SELECT title, image IS NOT NULL AND length(image) > 0, updated FROM prizes WHERE toets = ?`, toets).Scan(&p.Title, &p.HasImage, &p.Updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Prize{}, nil
+	}
+	return p, err
+}
+
+// PrizeImage returns the picture of a prize.
+func (s *Store) PrizeImage(toets string) (mime string, data []byte, err error) {
+	err = s.db.QueryRow(`SELECT mime, image FROM prizes WHERE toets = ? AND image IS NOT NULL`, toets).Scan(&mime, &data)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && len(data) == 0) {
+		return "", nil, ErrNotFound
+	}
+	return mime, data, err
+}
+
+// SetPrize stores the title of a prize, and the picture when data is given.
+func (s *Store) SetPrize(toets, title, mime string, data []byte) error {
+	if !game.IsToets(toets) {
+		return fmt.Errorf("onbekende toets %q", toets)
+	}
+	if len([]rune(title)) > 120 {
+		return errors.New("de naam van het cadeau is te lang")
+	}
+	if _, err := s.db.Exec(`INSERT INTO prizes (toets, title, updated) VALUES (?, ?, ?) ON CONFLICT(toets) DO UPDATE SET title = excluded.title, updated = excluded.updated`,
+		toets, title, now()); err != nil {
+		return err
+	}
+	if data != nil {
+		_, err := s.db.Exec(`UPDATE prizes SET image = ?, mime = ? WHERE toets = ?`, data, mime, toets)
+		return err
+	}
+	return nil
+}
+
+// DeletePrize removes the prize of a test.
+func (s *Store) DeletePrize(toets string) error {
+	_, err := s.db.Exec(`DELETE FROM prizes WHERE toets = ?`, toets)
+	return err
+}
+
+// ---- live ---------------------------------------------------------------------
+
+// AnswerRow is one stored answer.
+type AnswerRow struct {
+	RoundID int64  `json:"round_id"`
+	Item    string `json:"item"`
+	Given   string `json:"given"`
+	Correct bool   `json:"correct"`
+	MS      int64  `json:"ms"`
+	Points  int    `json:"points"`
+	At      string `json:"at"`
+}
+
+// RoundAnswers returns the answers of a round, oldest first.
+func (s *Store) RoundAnswers(roundID int64) ([]AnswerRow, error) {
+	rows, err := s.db.Query(`SELECT round_id, item, given, correct, ms, points, at FROM answers WHERE round_id = ? ORDER BY id`, roundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AnswerRow{}
+	for rows.Next() {
+		var a AnswerRow
+		if err := rows.Scan(&a.RoundID, &a.Item, &a.Given, &a.Correct, &a.MS, &a.Points, &a.At); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// LatestRound returns the newest round of a player (finished or not).
+func (s *Store) LatestRound(playerID int64) (Round, error) {
+	r, err := scanRound(s.db.QueryRow(`SELECT `+roundCols+` FROM rounds r JOIN players p ON p.id = r.player_id WHERE r.player_id = ? ORDER BY r.id DESC LIMIT 1`, playerID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, ErrNotFound
+	}
+	return r, err
+}
+
+// LastActivity returns the time of the newest answer of a player ("" if none).
+func (s *Store) LastActivity(playerID int64) (string, error) {
+	var at sql.NullString
+	err := s.db.QueryRow(`SELECT MAX(at) FROM answers WHERE player_id = ?`, playerID).Scan(&at)
+	return at.String, err
+}
