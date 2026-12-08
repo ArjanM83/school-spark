@@ -29,7 +29,7 @@ export function TafelsPlay({ player, mode, onPlayer }: { player: Player; mode: s
   const [progress, setProgress] = useState<Progress | null>(null)
   useEffect(() => {
     api.progress(player.id, 'tafels').then(setProgress).catch(() =>
-      setProgress({ player, exercise: 'tafels', cells: [], tricky: [], answers: 0, correct: 0, days: [], best: {}, recent_rounds: [], levels: {}, toetsen: {} }),
+      setProgress({ player, exercise: 'tafels', cells: [], tricky: [], answers: 0, correct: 0, days: [], best: {}, recent_rounds: [], levels: {}, toetsen: {}, diplomas: {} }),
     )
   }, [player.id, run]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!progress) return null

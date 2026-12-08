@@ -1,16 +1,22 @@
 // The parent profile's overview: what the children do right now (live),
 // and per child how it goes: how much, how well, how fast, per table and
-// per sum, the tests, and the settings and prizes of the tests.
+// per sum, the tests and diplomas, and the settings of the tests, their
+// prizes and the diplomas.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar, Loading, StarCount, TopBar, formatDate } from '../components/common'
 import { Clock, Gift } from '../components/Icons'
 import { parseItem } from '../exercises/tafels/questions'
-import { api, secs, type Insights, type ItemStat, type LivePlayer, type Player, type Round, type Stat, type ToetsInfo } from '../lib/api'
+import { api, secs, type DiplomaKind, type Insights, type ItemStat, type LivePlayer, type Player, type Round, type Stat, type ToetsInfo } from '../lib/api'
 import { go } from '../lib/router'
 
 const MODE_NAMES: Record<string, string> = {
   reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', toets4: 'Toets groep 4', toets5: 'Toets groep 5',
+  diploma: 'Tafeldiploma', sneldiploma: 'Sneldiploma',
 }
+const isDiploma = (r: Round) => r.mode === 'diploma' || r.mode === 'sneldiploma'
+const tableOf = (r: Round) => (r.settings as { table?: number })?.table ?? 0
+// The name of a round; a diploma with its table.
+const roundName = (r: Round) => (MODE_NAMES[r.mode] ?? r.mode) + (isDiploma(r) && tableOf(r) ? ` tafel ${tableOf(r)}` : '')
 const LEVEL_NAMES: Record<string, string> = { super: 'Super', goed: 'Goed', oefenen: 'Oefenen', lastig: 'Lastig', nieuw: 'Nieuw' }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -72,7 +78,7 @@ function LiveCard({ l }: { l: LivePlayer }) {
   const wrongN = ans.length - right
   const okMs = ans.filter((a) => a.correct).map((a) => a.ms)
   const avg = okMs.length ? okMs.reduce((x, y) => x + y, 0) / okMs.length : 0
-  const toets = r && r.mode.startsWith('toets')
+  const toets = r && (r.mode.startsWith('toets') || isDiploma(r))
   const total = toets ? ((r.settings as { sums?: string[] })?.sums?.length ?? 0) : 0
   return (
     <div className={`card live-card ${l.online ? 'online' : ''}`}>
@@ -93,7 +99,7 @@ function LiveCard({ l }: { l: LivePlayer }) {
       {r && (playing || l.online) && (
         <div className="lc-round">
           <div className="lc-round-head">
-            <b>{MODE_NAMES[r.mode] ?? r.mode}</b>
+            <b>{roundName(r)}</b>
             <span className="muted">{r.finished ? `klaar om ${time(r.finished)}` : `gestart om ${time(r.started)}`}</span>
           </div>
           <div className="lc-stats">
@@ -131,6 +137,7 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
   if (!ins) return <Loading />
   if (ins.total.answers === 0) return <div className="card muted">{ins.player.name} heeft nog niet geoefend.</div>
   const t = ins.total
+  const toetsOnly = ins.toetsen.filter((r) => !isDiploma(r))
   return (
     <>
       <h2 className="section-title">{ins.player.name}: hoe gaat het?</h2>
@@ -138,7 +145,8 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
         <Tile label="Geoefend" value={`${ins.days} ${ins.days === 1 ? 'dag' : 'dagen'}`} sub={`${t.answers} sommen in ${ins.rounds} rondes, ${Math.round(ins.minutes)} min`} />
         <Tile label="Goed" value={pct(t.accuracy)} sub={trend(ins.last7, ins.prev7, 'accuracy')} />
         <Tile label="Snelheid" value={secs(t.median_ms)} sub={trend(ins.last7, ins.prev7, 'speed')} hint="mediaan van de goede antwoorden" />
-        <Tile label="Tafeltoetsen" value={toetsValue(ins.toetsen)} sub={ins.toetsen.length ? `${ins.toetsen.length} keer gedaan` : 'nog niet gedaan'} />
+        <Tile label="Diploma's" value={`${diplomaCount(ins.toetsen, 'sneldiploma')} snel`} sub={`${diplomaCount(ins.toetsen, 'diploma')} tafeldiploma's (van de 10 tafels)`} />
+        <Tile label="Tafeltoetsen" value={toetsValue(toetsOnly)} sub={toetsOnly.length ? `${toetsOnly.length} keer gedaan` : 'nog niet gedaan'} />
       </div>
 
       <div className="chart-row">
@@ -183,10 +191,15 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
         <ItemList title="Vaakst fout" items={ins.missed} show={(i) => `${i.answers - i.correct} van ${i.answers} fout`} empty="Nog geen fouten. Knap!" />
       </div>
 
-      {ins.toetsen.length > 0 && <RoundTable title="Tafeltoetsen" rounds={ins.toetsen} toets />}
+      {ins.toetsen.length > 0 && <RoundTable title="Toetsen en diploma's" rounds={ins.toetsen} toets />}
       <RoundTable title="Laatste rondes" rounds={ins.recent_rounds} />
     </>
   )
+}
+
+// diplomaCount: of how many tables the child has this diploma.
+function diplomaCount(rs: Round[], mode: string): number {
+  return new Set(rs.filter((r) => r.mode === mode && r.passed).map(tableOf)).size
 }
 
 function toetsValue(rs: Round[]): string {
@@ -394,7 +407,7 @@ function RoundTable({ title, rounds, toets }: { title: string; rounds: Round[]; 
             {rounds.map((r) => (
               <tr key={r.id}>
                 <td>{formatDate(r.started)} {time(r.started)}</td>
-                <td>{MODE_NAMES[r.mode] ?? r.mode}</td>
+                <td>{roundName(r)}</td>
                 <td>{r.correct}</td>
                 <td>{r.mistakes}</td>
                 <td>{r.avg_ms ? secs(r.avg_ms) : '-'}</td>
@@ -413,7 +426,11 @@ function RoundTable({ title, rounds, toets }: { title: string; rounds: Round[]; 
 
 function ToetsSettingsCard() {
   const [toetsen, setToetsen] = useState<ToetsInfo[] | null>(null)
-  const reload = () => api.toetsen().then(setToetsen).catch(() => {})
+  const [kinds, setKinds] = useState<DiplomaKind[] | null>(null)
+  const reload = () => {
+    api.toetsen().then(setToetsen).catch(() => {})
+    api.diplomas().then((d) => setKinds(d.kinds)).catch(() => {})
+  }
   useEffect(() => { reload() }, [])
   if (!toetsen) return null
   return (
@@ -422,7 +439,54 @@ function ToetsSettingsCard() {
       <div className="two-col">
         {toetsen.map((t) => <ToetsEditor key={t.key} t={t} saved={reload} />)}
       </div>
+      {kinds && (
+        <>
+          <h2 className="section-title">Diploma's per tafel</h2>
+          <div className="card muted">
+            Een kind mag een toets pas doen met het sneldiploma van elke tafel van die toets. Per tafel haalt het eerst het
+            tafeldiploma en daarna het sneldiploma. Elk diploma is {kinds[0]?.count ?? 20} sommen: elke som van de tafel twee keer.
+            Een ouderprofiel kan alles meteen doen.
+          </div>
+          <div className="two-col">
+            {kinds.map((k) => <DiplomaEditor key={k.key} k={k} saved={reload} />)}
+          </div>
+        </>
+      )}
     </>
+  )
+}
+
+function DiplomaEditor({ k, saved }: { k: DiplomaKind; saved: () => void }) {
+  const [limit, setLimit] = useState(String(k.limit_ms / 1000).replace('.', ','))
+  const [maxM, setMaxM] = useState(String(k.max_mistakes))
+  const [msg, setMsg] = useState('')
+  const save = async () => {
+    setMsg('')
+    try {
+      const sec = Number(limit.replace(',', '.'))
+      if (isNaN(sec)) throw new Error('vul een getal in bij de seconden')
+      await api.setToets(k.key, Math.round(sec * 1000), Number(maxM))
+      setMsg('Opgeslagen')
+      saved()
+    } catch (e) {
+      setMsg((e as Error).message)
+    }
+  }
+  return (
+    <div className="card toets-editor">
+      <h3 className="side-title">{k.title}</h3>
+      <div className="muted">{k.key === 'diploma' ? 'De eerste stap van een tafel. Standaard zonder klok (0 seconden = geen klok).' : 'De tweede stap van een tafel, met een ruime tijd per som (0 seconden = geen klok).'}</div>
+      <div className="te-row">
+        <label className="field small"><span>Seconden per som</span>
+          <input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
+        <label className="field small"><span>Fouten toegestaan</span>
+          <input inputMode="numeric" value={maxM} onChange={(e) => setMaxM(e.target.value.replace(/[^0-9]/g, ''))} /></label>
+      </div>
+      <div className="form-actions">
+        <button className="big-btn pink" onClick={save}>Opslaan</button>
+      </div>
+      {msg && <div className={msg === 'Opgeslagen' ? 'ok-msg' : 'error'}>{msg}</div>}
+    </div>
   )
 }
 

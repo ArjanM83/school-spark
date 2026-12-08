@@ -91,6 +91,96 @@ func TestToetsAndParent(t *testing.T) {
 		t.Fatal("kid without pin unlocked")
 	}
 
+	// A child cannot start the test before it has the sneldiplomas.
+	if _, err := st.StartRound(kid.ID, "tafels", "toets4", nil); err == nil {
+		t.Fatal("locked toets started")
+	}
+	diploma := func(p Player, mode string, table, wrong int, ms int64) (Round, error) {
+		r, err := st.StartRound(p.ID, "tafels", mode, json.RawMessage(fmt.Sprintf(`{"table":%d}`, table)))
+		if err != nil {
+			return r, err
+		}
+		var ts ToetsSettings
+		json.Unmarshal(r.Settings, &ts)
+		if len(ts.Sums) != 20 || ts.Table != table {
+			t.Fatalf("diploma settings: %+v", ts)
+		}
+		for i, it := range ts.Sums {
+			var a, b int
+			fmt.Sscanf(it, "%dx%d", &a, &b)
+			if b != table {
+				t.Fatalf("sum %s in the diploma of table %d", it, table)
+			}
+			given := fmt.Sprint(a * b)
+			if i < wrong {
+				given = "0"
+			}
+			if _, err := st.Answer(r.ID, it, given, ms); err != nil {
+				t.Fatal(err)
+			}
+		}
+		res, err := st.FinishRound(r.ID)
+		return res.Round, err
+	}
+	if _, err := diploma(kid, "sneldiploma", 3, 0, 1000); err == nil {
+		t.Fatal("sneldiploma before the diploma")
+	}
+	if _, err := diploma(kid, "diploma", 11, 0, 1000); err == nil {
+		t.Fatal("diploma of table 11")
+	}
+	if r, _ := diploma(kid, "diploma", 3, 2, 20000); *r.Passed || r.Mistakes != 2 {
+		t.Fatalf("diploma with two mistakes passed: %+v", r)
+	}
+	// No time limit, one mistake allowed.
+	if r, err := diploma(kid, "diploma", 3, 1, 20000); err != nil || !*r.Passed || r.Stars != 3 {
+		t.Fatalf("diploma: %+v %v", r, err)
+	}
+	// The sneldiploma has a limit: too slow is wrong.
+	if r, _ := diploma(kid, "sneldiploma", 3, 0, 7000); *r.Passed || r.Correct != 0 {
+		t.Fatalf("slow sneldiploma passed: %+v", r)
+	}
+	for _, tb := range []int{1, 2, 3, 4, 5} {
+		if tb != 3 {
+			if r, err := diploma(kid, "diploma", tb, 0, 3000); err != nil || !*r.Passed {
+				t.Fatalf("diploma %d: %+v %v", tb, r, err)
+			}
+		}
+		if r, err := diploma(kid, "sneldiploma", tb, 2, 3000); err != nil || !*r.Passed {
+			t.Fatalf("sneldiploma %d: %+v %v", tb, r, err)
+		}
+	}
+	pr, _ := st.Progress(kid.ID, "tafels")
+	if ts := pr.Toetsen["toets4"]; !ts.Locked || ts.Have != 5 || ts.Need != 6 || pr.Toetsen["toets5"].Need != 10 {
+		t.Fatalf("lock with five sneldiplomas: %+v", pr.Toetsen)
+	}
+	if d := pr.Diplomas["diploma"]["3"]; d.Attempts != 2 || d.PassedAt == "" || pr.Diplomas["sneldiploma"]["3"].Attempts != 2 || len(pr.Diplomas["sneldiploma"]) != 5 {
+		t.Fatalf("diploma stands: %+v", pr.Diplomas)
+	}
+	if _, err := st.StartRound(kid.ID, "tafels", "toets4", nil); err == nil {
+		t.Fatal("toets started with five of six sneldiplomas")
+	}
+	diploma(kid, "diploma", 10, 0, 3000)
+	diploma(kid, "sneldiploma", 10, 0, 3000)
+	if pr, _ = st.Progress(kid.ID, "tafels"); pr.Toetsen["toets4"].Locked || !pr.Toetsen["toets5"].Locked {
+		t.Fatalf("lock with six sneldiplomas: %+v", pr.Toetsen)
+	}
+	// A parent is never locked out.
+	if pp, _ := st.Progress(par.ID, "tafels"); pp.Toetsen["toets4"].Locked || pp.Toetsen["toets5"].Locked {
+		t.Fatalf("parent locked out: %+v", pp.Toetsen)
+	}
+	if _, err := diploma(par, "sneldiploma", 7, 0, 1000); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetToets("sneldiploma", 8000, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetToets("diploma", 500, 1); err == nil {
+		t.Fatal("diploma with half a second per sum accepted")
+	}
+	if ds, _ := st.Diplomas(); len(ds) != 2 || ds[0].LimitMS != 0 || ds[0].MaxMistakes != 1 || ds[1].LimitMS != 8000 || ds[1].MaxMistakes != 3 {
+		t.Fatalf("diploma settings: %+v", ds)
+	}
+
 	play := func(p Player, wrongAt int, slowAt int) Round {
 		r, err := st.StartRound(p.ID, "tafels", "toets4", nil)
 		if err != nil {
@@ -150,7 +240,7 @@ func TestToetsAndParent(t *testing.T) {
 		t.Fatalf("totals: %d players", len(tot))
 	}
 	in, err := st.Insights(kid.ID, "tafels")
-	if err != nil || in.Total.Answers != 71 || len(in.Toetsen) != 2 || in.Total.MedianMS != 1500 || len(in.Daily) != 1 {
+	if err != nil || in.Total.Answers != 351 || len(in.Toetsen) != 16 || in.Total.MedianMS != 3000 || len(in.Daily) != 1 {
 		t.Fatalf("insights: %+v %v", in.Total, err)
 	}
 	if err := st.SetPrize("toets4", "Cadeautje", "image/png", []byte("png")); err != nil {

@@ -17,6 +17,8 @@ import (
 	mrand "math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -507,18 +509,53 @@ func (s *Store) StartRound(playerID int64, exercise, mode string, settings json.
 	if !json.Valid(settings) {
 		return Round{}, errors.New("settings is geen geldige JSON")
 	}
-	if _, err := s.GetPlayer(playerID); err != nil {
+	p, err := s.GetPlayer(playerID)
+	if err != nil {
 		return Round{}, err
 	}
-	if game.IsToets(mode) {
+	rnd := mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), uint64(playerID)))
+	switch {
+	case game.IsToets(mode):
 		t, err := s.Toets(mode)
 		if err != nil {
 			return Round{}, err
 		}
-		settings, _ = json.Marshal(ToetsSettings{
-			Sums:    t.Sums(mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), uint64(playerID)))),
-			LimitMS: t.LimitMS, MaxMistakes: t.MaxMistakes,
-		})
+		// A child first earns the sneldiploma of every table of the test.
+		stands, err := s.DiplomaStands(playerID, exercise)
+		if err != nil {
+			return Round{}, err
+		}
+		var passed int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM rounds WHERE player_id = ? AND exercise = ? AND mode = ? AND passed = 1`, playerID, exercise, mode).Scan(&passed); err != nil {
+			return Round{}, err
+		}
+		if locked, have, need := toetsLock(p, t, stands, passed > 0); locked {
+			return Round{}, fmt.Errorf("haal eerst alle sneldiploma's van deze toets (je hebt er %d van de %d)", have, need)
+		}
+		settings, _ = json.Marshal(ToetsSettings{Sums: t.Sums(rnd), LimitMS: t.LimitMS, MaxMistakes: t.MaxMistakes})
+	case game.IsDiploma(mode):
+		var in struct {
+			Table int `json:"table"`
+		}
+		json.Unmarshal(settings, &in)
+		if in.Table < 1 || in.Table > 10 {
+			return Round{}, errors.New("kies een tafel van 1 tot en met 10")
+		}
+		d, err := s.Diploma(mode)
+		if err != nil {
+			return Round{}, err
+		}
+		// The sneldiploma of a table comes after its (untimed) diploma.
+		if i := slices.Index(game.DiplomaKeys, mode); i > 0 && p.Role != RoleParent {
+			stands, err := s.DiplomaStands(playerID, exercise)
+			if err != nil {
+				return Round{}, err
+			}
+			if stands[game.DiplomaKeys[i-1]][strconv.Itoa(in.Table)].PassedAt == "" {
+				return Round{}, fmt.Errorf("haal eerst het tafeldiploma van de tafel van %d", in.Table)
+			}
+		}
+		settings, _ = json.Marshal(ToetsSettings{Table: in.Table, Sums: game.DiplomaSums(in.Table, rnd), LimitMS: d.LimitMS, MaxMistakes: d.MaxMistakes})
 	}
 	res, err := s.db.Exec(`INSERT INTO rounds (player_id, subject, exercise, mode, settings, started) VALUES (?, ?, ?, ?, ?, ?)`,
 		playerID, ex.Subject, exercise, mode, string(settings), now())
@@ -572,7 +609,7 @@ func (s *Store) Answer(roundID int64, item, given string, ms int64) (AnswerResul
 	if ms > 10*60*1000 {
 		ms = 10 * 60 * 1000
 	}
-	if game.IsToets(r.Mode) {
+	if game.IsTest(r.Mode) {
 		var ts ToetsSettings
 		json.Unmarshal(r.Settings, &ts)
 		if ts.LimitMS > 0 && ms > int64(ts.LimitMS) {
@@ -668,7 +705,7 @@ func (s *Store) FinishRound(roundID int64) (FinishResult, error) {
 		rows.Close()
 		r.Stars = game.Stars(r.Mode, r.Correct, r.Mistakes)
 		var passed any
-		if game.IsToets(r.Mode) {
+		if game.IsTest(r.Mode) {
 			var ts ToetsSettings
 			json.Unmarshal(r.Settings, &ts)
 			ok := len(ts.Sums) > 0 && r.Correct+r.Mistakes >= len(ts.Sums) && r.Mistakes <= ts.MaxMistakes

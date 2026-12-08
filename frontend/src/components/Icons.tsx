@@ -88,3 +88,26 @@ export function Eye({ size = 24 }: P) {
     </svg>
   )
 }
+
+// Medal: the stamp of a tafeldiploma. With off it is grey (not earned yet).
+export function Medal({ size = 24, off }: P & { off?: boolean }) {
+  const c = off ? ['#d9cfe9', '#c9bde0', '#efe9f7', '#c9bde0'] : ['#ff8fc7', '#9b6bff', '#ffd45c', '#f0a500']
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+      <path d="M7 2h4l2 7H9z" fill={c[0]} />
+      <path d="M17 2h-4l-2 7h4z" fill={c[1]} />
+      <circle cx="12" cy="15" r="7" fill={c[2]} stroke={c[3]} strokeWidth="1.4" />
+      <path d="M12 10.6l1.3 2.7 3 .4-2.2 2 .6 3L12 17.2l-2.7 1.5.6-3-2.2-2 3-.4z" fill="#fff" />
+    </svg>
+  )
+}
+
+// Bolt: the stamp of a sneldiploma.
+export function Bolt({ size = 24, off }: P & { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+      <circle cx="12" cy="12" r="10.5" fill={off ? '#efe9f7' : '#57b8ff'} stroke={off ? '#c9bde0' : '#2f95e0'} strokeWidth="1.4" />
+      <path d="M13.2 4.5L7 13.2h4.2l-1 6.3 6.8-9.2h-4.4z" fill={off ? '#c9bde0' : '#ffe14d'} stroke={off ? '#c9bde0' : '#f0a500'} strokeWidth="1" strokeLinejoin="round" />
+    </svg>
+  )
+}

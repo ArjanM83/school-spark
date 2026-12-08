@@ -4,9 +4,14 @@
 // has as many digits as the right answer, so there is no OK key.
 // A wrong answer or running out of time costs a heart; with no hearts left
 // the test stops. The server checks the time limit too.
-import { useCallback, useEffect, useRef, useState } from 'react'
+//
+// A child may start a test once it has the sneldiploma of every table of
+// the test (Diploma.tsx); until then the page shows what is still needed.
+// ExamRound, the round itself, also runs the diplomas: without a time
+// limit there is no clock and the answer is given with the OK key.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar, Loading, Modal, NumPad, StarIcon, TopBar, formatDate } from '../../components/common'
-import { Clock, Gift } from '../../components/Icons'
+import { Clock, Gift, Lock } from '../../components/Icons'
 import { api, secs, type FinishResult, type Player, type Progress, type ToetsInfo, type ToetsSettings } from '../../lib/api'
 import { confetti } from '../../lib/confetti'
 import { setPresence } from '../../lib/presence'
@@ -15,7 +20,18 @@ import { sfx } from '../../lib/sound'
 import { parseItem, type Sum } from './questions'
 
 type Phase = 'intro' | 'count' | 'play' | 'done'
-type Logged = { s: Sum; given: string; correct: boolean; ms: number; late: boolean }
+export type Logged = { s: Sum; given: string; correct: boolean; ms: number; late: boolean }
+
+// Exam is what ExamRound needs to know of a test or a diploma.
+export type Exam = {
+  mode: string // the mode of the round
+  start: unknown // settings sent when the round starts (a diploma: the table)
+  title: string
+  count: number
+  limit_ms: number // 0: no time limit, the answer is given with OK
+  max_mistakes: number
+  back: string // where the back button goes
+}
 
 export function ToetsPage({ player, toetsKey, onPlayer }: { player: Player; toetsKey: string; onPlayer: (p: Player) => void }) {
   const [toets, setToets] = useState<ToetsInfo | null>(null)
@@ -27,19 +43,19 @@ export function ToetsPage({ player, toetsKey, onPlayer }: { player: Player; toet
     api.progress(player.id, 'tafels').then(setProgress).catch(() => {})
   }, [player.id, toetsKey, run])
   if (!toets || !progress) return <Loading />
-  if (playing) {
+  const back = `p/${player.id}/rekenen/tafels`
+  if (playing && !progress.toetsen?.[toets.key]?.locked) {
+    const exam: Exam = { mode: toets.key, start: {}, title: toets.title, count: toets.count, limit_ms: toets.limit_ms, max_mistakes: toets.max_mistakes, back }
+    const intro = () => {
+      setPlaying(false)
+      setRun(run + 1)
+    }
     return (
-      <ToetsRound
-        key={run}
-        player={player}
-        toets={toets}
-        onPlayer={onPlayer}
-        again={() => setRun(run + 1)}
-        intro={() => {
-          setPlaying(false)
-          setRun(run + 1)
-        }}
-      />
+      <ExamRound key={run} player={player} exam={exam} onPlayer={onPlayer}>
+        {({ result, log, total }) => (
+          <ToetsResult player={player} toets={toets} result={result} log={log} total={total} again={() => setRun(run + 1)} intro={intro} back={() => go(back)} />
+        )}
+      </ExamRound>
     )
   }
   return <Intro player={player} toets={toets} progress={progress} start={() => setPlaying(true)} />
@@ -94,17 +110,35 @@ function Intro({ player, toets, progress, start }: { player: Player; toets: Toet
             <span className="stat">{stand.attempts} {stand.attempts === 1 ? 'keer' : 'keer'} gedaan</span>
           </div>
         )}
-        <div className="form-actions wrap">
-          <button className="big-btn pink" onClick={() => { sfx.tap(); start() }}>Start de toets</button>
-          <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels`)}>Eerst oefenen</button>
-        </div>
+        {stand?.locked ? (
+          <>
+            <div className="lock-box">
+              <Lock size={44} />
+              <div>
+                <b>Deze toets zit nog op slot.</b>
+                <div>Haal eerst van elke tafel het sneldiploma. Je hebt er nu <b>{stand.have} van de {stand.need}</b>.</div>
+              </div>
+            </div>
+            <div className="form-actions wrap">
+              <button className="big-btn pink" onClick={() => { sfx.tap(); go(`p/${player.id}/rekenen/tafels`) }}>Naar de diploma's</button>
+            </div>
+          </>
+        ) : (
+          <div className="form-actions wrap">
+            <button className="big-btn pink" onClick={() => { sfx.tap(); start() }}>Start de toets</button>
+            <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels`)}>Eerst oefenen</button>
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
-function ToetsRound({ player, toets, onPlayer, again, intro }: {
-  player: Player; toets: ToetsInfo; onPlayer: (p: Player) => void; again: () => void; intro: () => void
+// ExamRound plays a test or a diploma and then shows what children returns
+// for the result.
+export function ExamRound({ player, exam, onPlayer, children }: {
+  player: Player; exam: Exam; onPlayer: (p: Player) => void
+  children: (r: { result: FinishResult; log: Logged[]; total: number }) => ReactNode
 }) {
   const [phase, setPhase] = useState<Phase>('count')
   const [count, setCount] = useState(3)
@@ -127,13 +161,14 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
   const answerRef = useRef('')
 
   const sums = settings?.sums.map(parseItem) ?? []
-  const limit = settings?.limit_ms ?? toets.limit_ms
-  const hearts = (settings?.max_mistakes ?? toets.max_mistakes) + 1
+  const limit = settings?.limit_ms ?? exam.limit_ms
+  const timed = limit > 0
+  const hearts = (settings?.max_mistakes ?? exam.max_mistakes) + 1
   const mistakes = log.filter((l) => !l.correct).length
   const q = sums[n]
 
   useEffect(() => {
-    api.startRound({ player_id: player.id, exercise: 'tafels', mode: toets.key, settings: {} })
+    api.startRound({ player_id: player.id, exercise: 'tafels', mode: exam.mode, settings: exam.start })
       .then((r) => {
         setSettings(r.settings as ToetsSettings)
         setRoundId(r.id)
@@ -179,14 +214,14 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
     busy.current = false
     qStart.current = performance.now()
     const s = sums[i]
-    if (s && player.role !== 'ouder') setPresence(player.id, `Doet de ${toets.title.toLowerCase()}`, `${s.a} × ${s.t} (som ${i + 1} van ${sums.length})`, roundId ?? 0)
+    if (s && player.role !== 'ouder') setPresence(player.id, `Doet: ${exam.title}`, `${s.a} × ${s.t} (som ${i + 1} van ${sums.length})`, roundId ?? 0)
   }
 
   function judge(given: string, timedOut: boolean) {
     if (busy.current || !q) return
     busy.current = true
     const ms = Math.round(performance.now() - qStart.current)
-    const late = timedOut || ms > limit
+    const late = timed && (timedOut || ms > limit)
     const correct = !late && Number(given) === q.a * q.t
     const entry = { s: q, given, correct, ms, late }
     const nextLog = [...log, entry]
@@ -212,7 +247,7 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
 
   // The clock of the current sum.
   useEffect(() => {
-    if (phase !== 'play' || busy.current) return
+    if (phase !== 'play' || busy.current || !timed) return
     let raf = 0
     const tick = () => {
       if (busy.current) return
@@ -232,24 +267,30 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
       setAnswer(answerRef.current)
       return
     }
+    if (k === 'ok') {
+      // Without a time limit the answer counts when the child says so.
+      if (!timed && answerRef.current !== '') judge(answerRef.current, false)
+      return
+    }
     if (answerRef.current.length >= 3) return
     const next = answerRef.current === '0' ? k : answerRef.current + k
     answerRef.current = next
     setAnswer(next)
     sfx.tap()
-    if (next.length >= String(q.a * q.t).length) judge(next, false)
+    if (timed && next.length >= String(q.a * q.t).length) judge(next, false)
   }
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (/^[0-9]$/.test(e.key)) key(e.key)
       else if (e.key === 'Backspace') key('del')
+      else if (e.key === 'Enter') key('ok')
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
   })
 
-  const back = () => go(`p/${player.id}/rekenen/tafels`)
+  const back = () => go(exam.back)
 
   if (error && !result) {
     return (
@@ -261,7 +302,7 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
   }
   if (phase === 'done') {
     return result ? (
-      <ToetsResult player={player} toets={toets} result={result} log={log} total={sums.length} again={again} intro={intro} back={back} />
+      <>{children({ result, log, total: sums.length })}</>
     ) : (
       <div className="page narrow"><div className="finish-wait"><Avatar k={player.avatar} size={120} /><div>Even nakijken...</div></div></div>
     )
@@ -272,8 +313,8 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
     <div className="page play toets-play">
       <TopBar
         back={() => (log.length > 0 ? setStop(true) : back())}
-        title={toets.title}
-        right={<div className="toets-count">{Math.min(n + 1, sums.length || toets.count)} / {sums.length || toets.count}</div>}
+        title={exam.title}
+        right={<div className="toets-count">{Math.min(n + 1, sums.length || exam.count)} / {sums.length || exam.count}</div>}
       />
       <div className="toets-status">
         <div className="toets-progress"><div style={{ width: `${(log.length / Math.max(1, sums.length)) * 100}%` }} /></div>
@@ -291,10 +332,14 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
         ) : q ? (
           <div className="play-cols">
             <div className={`sum-card ${flash ?? ''}`}>
-              <div className="q-clock">
-                <div className={`q-clock-fill ${left < 0.35 ? 'hurry' : ''}`} style={{ width: `${left * 100}%` }} />
-              </div>
-              <div className="q-secs"><Clock size={18} /> {secsLeft.toFixed(1).replace('.', ',')}</div>
+              {timed && (
+                <>
+                  <div className="q-clock">
+                    <div className={`q-clock-fill ${left < 0.35 ? 'hurry' : ''}`} style={{ width: `${left * 100}%` }} />
+                  </div>
+                  <div className="q-secs"><Clock size={18} /> {secsLeft.toFixed(1).replace('.', ',')}</div>
+                </>
+              )}
               <div className="sum">
                 <span>{q.a}</span>
                 <span className="op">×</span>
@@ -312,14 +357,14 @@ function ToetsRound({ player, toets, onPlayer, again, intro }: {
                 </div>
               )}
             </div>
-            <NumPad onKey={key} disabled={!!shown} noOk />
+            <NumPad onKey={key} disabled={!!shown} noOk={timed} />
           </div>
         ) : null}
       </div>
       {stop && (
         <Modal onClose={() => setStop(false)}>
           <h2>Wil je stoppen?</h2>
-          <p>Dan telt deze toets niet. Je kunt hem altijd opnieuw doen.</p>
+          <p>Dan telt deze poging niet. Je kunt het altijd opnieuw doen.</p>
           <div className="form-actions">
             <button className="big-btn grey" onClick={back}>Stoppen</button>
             <button className="big-btn pink" onClick={() => setStop(false)}>Verder</button>
@@ -344,7 +389,6 @@ function ToetsResult({ player, toets, result, log, total, again, intro, back }: 
       return () => { clearTimeout(t1); clearTimeout(t2) }
     }
   }, [passed])
-  const wrong = log.filter((l) => !l.correct)
   const hasPrize = toets.prize.title || toets.prize.has_image
   const today = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -386,6 +430,16 @@ function ToetsResult({ player, toets, result, log, total, again, intro, back }: 
     )
   }
 
+  return <ExamFailed player={player} result={result} log={log} total={total} again={again} intro={intro} back={back} />
+}
+
+// ExamFailed is the result page of a test or diploma that was not passed.
+export function ExamFailed({ player, result, log, total, again, intro, back, practise }: {
+  player: Player; result: FinishResult; log: Logged[]; total: number; again: () => void; intro: () => void; back: () => void
+  practise?: { label: string; go: () => void }
+}) {
+  const r = result.round
+  const wrong = log.filter((l) => !l.correct)
   const stopped = log.length < total
   return (
     <div className="page narrow result">
@@ -420,7 +474,7 @@ function ToetsResult({ player, toets, result, log, total, again, intro, back }: 
         )}
         <div className="form-actions wrap">
           <button className="big-btn pink" onClick={again}>Nog een keer!</button>
-          <button className="big-btn purple" onClick={() => go(`p/${player.id}/rekenen/tafels`)}>Eerst oefenen</button>
+          <button className="big-btn purple" onClick={practise ? practise.go : back}>{practise ? practise.label : 'Eerst oefenen'}</button>
           <button className="big-btn grey" onClick={intro}>Uitleg</button>
         </div>
       </div>

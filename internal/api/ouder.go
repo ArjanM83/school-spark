@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ArjanM83/am-basisschool/internal/game"
 	"github.com/ArjanM83/am-basisschool/internal/logging"
 	"github.com/ArjanM83/am-basisschool/internal/store"
 )
@@ -186,6 +187,14 @@ func registerOuder(mux *http.ServeMux, st *store.Store) {
 			return
 		}
 		writeJSON(w, 200, ts)
+	})
+	mux.HandleFunc("GET /api/diplomas", func(w http.ResponseWriter, _ *http.Request) {
+		ds, err := st.Diplomas()
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"kinds": ds, "path": game.DiplomaPath})
 	})
 	mux.HandleFunc("GET /api/toetsen/{key}/prize", func(w http.ResponseWriter, r *http.Request) {
 		mime, data, err := st.PrizeImage(r.PathValue("key"))

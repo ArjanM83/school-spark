@@ -10,11 +10,13 @@
 //   #/p/<id>/rekenen/tafels              keersommen: tables and game
 //   #/p/<id>/rekenen/tafels/spel/<mode>  a round
 //   #/p/<id>/rekenen/tafels/toets/<key>  a times-tables test
+//   #/p/<id>/rekenen/tafels/diploma/<table>/<mode>  a diploma of one table
 //   #/p/<id>/rekenen/tafels/kaart        tafelkaart
 // A player with a pin (the parent) asks for it before any of its pages.
 import { useEffect, useState } from 'react'
 import { CatalogContext, Loading, Sky, StarDefs, TopBar } from './components/common'
 import { PinPad } from './components/PinPad'
+import { DiplomaPage } from './exercises/tafels/Diploma'
 import { TafelKaart } from './exercises/tafels/Kaart'
 import { TafelsPlay } from './exercises/tafels/Play'
 import { TafelsSetup } from './exercises/tafels/Setup'
@@ -52,10 +54,10 @@ export function App() {
 }
 
 function Routes({ route }: { route: string[] }) {
-  const [a, b, c, d, e, f] = route
+  const [a, b, c, d, e, f, g] = route
   if (a === 'nieuw') return <PlayerForm />
   if (a === 'scorebord') return <Scoreboard playerId={b ? Number(b) : undefined} />
-  if (a === 'p' && b) return <PlayerRoutes id={Number(b)} rest={[c, d, e, f]} />
+  if (a === 'p' && b) return <PlayerRoutes id={Number(b)} rest={[c, d, e, f, g]} />
   return <Start />
 }
 
@@ -69,13 +71,14 @@ function Start() {
 }
 
 function viewName(rest: (string | undefined)[]): string {
-  const [c, d, e, f] = rest
+  const [c, d, e, f, g] = rest
   if (!c) return 'Startscherm'
   if (c === 'stal') return 'Bekijkt de eenhoorns'
   if (c === 'bewerk') return 'Past het profiel aan'
   if (c === 'rekenen' && d === 'tafels') {
     if (e === 'spel') return `Speelt ${MODE_NAMES[f ?? ''] ?? 'een spel'}`
     if (e === 'toets') return `Doet de tafeltoets groep ${(f ?? '').replace('toets', '')}`
+    if (e === 'diploma') return `Bij het ${g === 'sneldiploma' ? 'sneldiploma' : 'tafeldiploma'} van de tafel van ${f ?? ''}`
     if (e === 'kaart') return 'Bekijkt de tafelkaart'
     return 'Kiest tafels en een spel'
   }
@@ -112,13 +115,14 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
   if (player.locked && !auth.has(player.id)) {
     return <PinPad player={player} onUnlock={() => setUnlocked((n) => n + 1)} />
   }
-  const [c, d, e, f] = rest
+  const [c, d, e, f, g] = rest
   if (c === 'bewerk') return <PlayerForm player={player} />
   if (c === 'stal') return <Stable player={player} onPlayer={setPlayer} />
   if (c === 'ouder' && player.role === 'ouder') return <Ouder player={player} />
   if (c === 'rekenen' && d === 'tafels') {
     if (e === 'spel' && f) return <TafelsPlay player={player} mode={f} onPlayer={setPlayer} />
     if (e === 'toets' && f) return <ToetsPage player={player} toetsKey={f} onPlayer={setPlayer} />
+    if (e === 'diploma' && f && g) return <DiplomaPage key={`${f}/${g}`} player={player} table={Number(f)} mode={g} onPlayer={setPlayer} />
     if (e === 'kaart') return <TafelKaart player={player} />
     return <TafelsSetup player={player} onPlayer={setPlayer} />
   }

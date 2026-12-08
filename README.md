@@ -2,9 +2,10 @@
 
 Practice games for primary school children, in the browser on the home
 network. The first exercise is multiplication tables (keersommen) with a
-unicorn theme: three games, tafeltoetsen with a diploma and a prize, a
-scoreboard, collectible unicorns, a map of which sums are still tricky, and
-a parent profile with a live view and insights. The interface is in Dutch.
+unicorn theme: three games, diplomas per table that open the tafeltoetsen,
+tests with a diploma and a prize, a scoreboard, collectible unicorns, a map
+of which sums are still tricky, and a parent profile with a live view and
+insights. The interface is in Dutch.
 
 One Go binary serves the React GUI, a JSON API and a read-only MCP server
 (`/mcp`) on one port. Data is one SQLite file. There is **no login**: run it

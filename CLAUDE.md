@@ -32,6 +32,20 @@ with a unicorn theme:
   after the limit is wrong (the server checks this too). Passing gives 3
   stars, a diploma and the prize the parent set (title and photo, stored in
   the database);
+- **diplomas per table** (`diploma`, `sneldiploma`), the steps towards a
+  test: 20 sums of one table (every sum twice, made by the server). The
+  `diploma` has no time limit (the answer is given with OK) and allows 1
+  mistake; the `sneldiploma` comes after it, with 6 s per sum and 2
+  mistakes allowed (defaults; the parent changes them, limit 0 means no
+  clock). A round is one mode with the table in its settings
+  (`{"table": 3}`), so results per table are read with `json_extract`.
+  **A child may start a test only with the sneldiploma of every table of
+  that test** (`game.Toets.Need`, checked in `store.StartRound`; until
+  then the game shows the test with a lock and "2 van de 6
+  sneldiploma's"). A parent profile is never locked out, and neither is a
+  child that passed the test before. The tables are shown easy to hard
+  (`game.DiplomaPath`); the child picks freely. `ExamRound` in
+  `Toets.tsx` plays tests and diplomas alike;
 - a **parent profile** (`role = 'ouder'`, with a pin): plays every game on
   its own, is left out of the scoreboard, and opens an overview of the
   children: live (what they do and the current sum, from presence pings
@@ -76,7 +90,8 @@ internal/mcpserver/     read-only MCP tools: list_players, get_progress, get_sco
 frontend/src/
   App.tsx               hash routes
   exercises/registry.ts the curriculum: subjects, exercises per groep, default tables
-  exercises/tafels/     Setup (tables + game), Play (a round + result), Kaart, questions
+  exercises/tafels/     Setup (tables + game + the road to the tests), Play (a round + result),
+                        Toets (tests, ExamRound), Diploma (diplomas per table), Kaart, questions
   pages/                Players (start + form), PlayerHome (subjects, exercises),
                         Scoreboard, Stable
   components/           Unicorn (SVG head drawn from catalogue colours), common, Icons
@@ -139,16 +154,17 @@ frontend/src/
 | `GET /api/catalog` | unicorns and game modes |
 | `GET/POST /api/players`, `GET/PUT/DELETE /api/players/{id}` | players |
 | `PUT /api/players/{id}/prefs` | player preferences (JSON, e.g. chosen tables) |
-| `GET /api/players/{id}/progress?exercise=tafels` | mastery per item, tricky list, days, best per mode, recent rounds |
+| `GET /api/players/{id}/progress?exercise=tafels` | mastery per item, tricky list, days, best per mode, recent rounds, diplomas per table, per test whether it is still locked |
 | `POST /api/rounds` | start a round `{player_id, exercise, mode, settings}` |
 | `POST /api/rounds/{id}/answers` | `{item, given, ms}`; the server checks and scores |
 | `POST /api/rounds/{id}/finish` | totals, stars, record, new unicorns |
 | `GET /api/scoreboard?exercise=tafels` | top 10 per mode, totals per player (children only) |
 | `POST /api/players/{id}/unlock` | `{pin}` → `{token}`; the GUI sends it as `X-Token` and keeps it in sessionStorage (kept on a reload, gone when the tab closes); after a server restart or 12 hours the server answers 403 `pincode nodig` and the GUI asks the pin again |
 | `PUT /api/players/{id}/presence` | `{view, detail, round_id}`: where a child is, for the live view (memory only) |
-| `GET /api/toetsen`, `GET /api/toetsen/{key}/prize` | tests with settings and prize; the prize photo |
+| `GET /api/toetsen`, `GET /api/toetsen/{key}/prize` | tests with settings, prize and the tables whose sneldiploma opens them (`need`); the prize photo |
+| `GET /api/diplomas` | the two diplomas with their settings, and the order of the tables |
 | `GET /api/ouder/live`, `GET /api/ouder/players/{id}/insights` | parent token: live view, insights |
-| `PUT /api/ouder/toetsen/{key}`, `PUT/DELETE /api/ouder/toetsen/{key}/prize` | parent token: limit and mistakes; prize (multipart `title`, `image`) |
+| `PUT /api/ouder/toetsen/{key}`, `PUT/DELETE /api/ouder/toetsen/{key}/prize` | parent token: limit and mistakes of a test or a diploma (key `diploma`, `sneldiploma`); prize (multipart `title`, `image`) |
 
 A player with a pin can only be changed, and only start rounds, with its
 own token. The pin is stored salted and hashed; it keeps children out, it

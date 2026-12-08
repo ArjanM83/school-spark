@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/ArjanM83/am-basisschool/internal/game"
 )
@@ -12,6 +13,7 @@ import (
 // ToetsSettings are stored in the settings of a test round: the sums in
 // the order they are asked, the time limit per sum and the mistakes allowed.
 type ToetsSettings struct {
+	Table       int      `json:"table,omitempty"` // a diploma: the table it is about
 	Sums        []string `json:"sums"`
 	LimitMS     int      `json:"limit_ms"`
 	MaxMistakes int      `json:"max_mistakes"`
@@ -21,6 +23,7 @@ type ToetsSettings struct {
 type ToetsInfo struct {
 	game.Toets
 	Count int   `json:"count"` // number of sums
+	Need  []int `json:"need"`  // tables whose sneldiploma opens the test for a child
 	Prize Prize `json:"prize"`
 }
 
@@ -72,10 +75,102 @@ func (s *Store) Toets(mode string) (game.Toets, error) {
 	return t, nil
 }
 
-// SetToets changes the time limit and the mistakes allowed of a test.
+// Diploma returns a diploma with the limit and mistakes the parent chose.
+func (s *Store) Diploma(mode string) (game.Diploma, error) {
+	d, ok := game.Diplomas[mode]
+	if !ok {
+		return d, fmt.Errorf("onbekend diploma %q", mode)
+	}
+	var c struct {
+		LimitMS     int `json:"limit_ms"`
+		MaxMistakes int `json:"max_mistakes"`
+	}
+	found, err := s.setting("toets."+mode, &c)
+	if err != nil {
+		return d, err
+	}
+	if found {
+		d.LimitMS, d.MaxMistakes = c.LimitMS, c.MaxMistakes
+	}
+	return d, nil
+}
+
+// Diplomas returns the diplomas with their settings, in the order they are earned.
+func (s *Store) Diplomas() ([]game.Diploma, error) {
+	out := []game.Diploma{}
+	for _, k := range game.DiplomaKeys {
+		d, err := s.Diploma(k)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// DiplomaStand is how a player did on one diploma of one table.
+type DiplomaStand struct {
+	Attempts    int    `json:"attempts"`
+	BestCorrect int    `json:"best_correct"`
+	PassedAt    string `json:"passed_at"` // first time passed, "" if never
+}
+
+// DiplomaStands returns per diploma mode and per table (as text, "3") how
+// a player did. Only tables with at least one finished attempt are in it.
+func (s *Store) DiplomaStands(playerID int64, exercise string) (map[string]map[string]DiplomaStand, error) {
+	out := map[string]map[string]DiplomaStand{}
+	for _, k := range game.DiplomaKeys {
+		out[k] = map[string]DiplomaStand{}
+	}
+	rows, err := s.db.Query(`SELECT mode, CAST(json_extract(settings, '$.table') AS INTEGER), COUNT(*), COALESCE(MAX(correct), 0),
+			COALESCE(MIN(CASE WHEN passed = 1 THEN finished END), '')
+		FROM rounds WHERE player_id = ? AND exercise = ? AND mode IN ('diploma', 'sneldiploma') AND finished IS NOT NULL AND correct + mistakes > 0
+		GROUP BY 1, 2`, playerID, exercise)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var mode string
+		var table int
+		var d DiplomaStand
+		if err := rows.Scan(&mode, &table, &d.Attempts, &d.BestCorrect, &d.PassedAt); err != nil {
+			return nil, err
+		}
+		if out[mode] != nil {
+			out[mode][strconv.Itoa(table)] = d
+		}
+	}
+	return out, rows.Err()
+}
+
+// toetsLock tells whether a test is still closed for a player, and how many
+// of the sneldiplomas it needs the player has. A parent is never locked
+// out, and neither is a child that passed the test before.
+func toetsLock(p Player, t game.Toets, stands map[string]map[string]DiplomaStand, passedBefore bool) (locked bool, have, need int) {
+	tables := t.Need()
+	for _, tb := range tables {
+		if stands["sneldiploma"][strconv.Itoa(tb)].PassedAt != "" {
+			have++
+		}
+	}
+	return p.Role != RoleParent && !passedBefore && have < len(tables), have, len(tables)
+}
+
+// SetToets changes the time limit and the mistakes allowed of a test or a
+// diploma. A diploma may have no time limit (0).
 func (s *Store) SetToets(mode string, limitMS, maxMistakes int) error {
-	if !game.IsToets(mode) {
+	if !game.IsTest(mode) {
 		return fmt.Errorf("onbekende toets %q", mode)
+	}
+	if game.IsDiploma(mode) {
+		if limitMS != 0 && (limitMS < 1000 || limitMS > 30000) {
+			return errors.New("de tijd per som moet tussen 1 en 30 seconden liggen (of 0 voor geen tijd)")
+		}
+		if maxMistakes < 0 || maxMistakes >= game.Diplomas[mode].Count {
+			return fmt.Errorf("het aantal toegestane fouten moet tussen 0 en %d liggen", game.Diplomas[mode].Count-1)
+		}
+		return s.putSetting("toets."+mode, map[string]int{"limit_ms": limitMS, "max_mistakes": maxMistakes})
 	}
 	if limitMS < 1000 || limitMS > 30000 {
 		return errors.New("de tijd per som moet tussen 1 en 30 seconden liggen")
@@ -102,7 +197,7 @@ func (s *Store) Toetsen() ([]ToetsInfo, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ToetsInfo{Toets: t, Count: count, Prize: p})
+		out = append(out, ToetsInfo{Toets: t, Count: count, Need: t.Need(), Prize: p})
 	}
 	return out, nil
 }

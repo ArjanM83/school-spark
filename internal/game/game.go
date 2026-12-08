@@ -13,6 +13,7 @@ package game
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -62,6 +63,9 @@ var Modes = map[string]string{
 	"lastig": "Lastige sommen",
 	"toets4": "Toets groep 4",
 	"toets5": "Toets groep 5",
+	// One table at a time, the steps towards a test (see Diploma).
+	"diploma":     "Tafeldiploma",
+	"sneldiploma": "Sneldiploma",
 }
 
 // Toets is a times-tables test: a fixed list of sums, a time limit per sum
@@ -127,6 +131,74 @@ func (t Toets) Sums(rnd *rand.Rand) []string {
 				break
 			}
 		}
+	}
+	return items
+}
+
+// Need returns the tables whose sneldiploma a child needs before the test
+// opens: every table the test asks, in the order of DiplomaPath.
+func (t Toets) Need() []int {
+	var out []int
+	for _, tb := range DiplomaPath {
+		if slices.Contains(t.Tables, tb) || slices.Contains(t.Focus, tb) {
+			out = append(out, tb)
+		}
+	}
+	return out
+}
+
+// Diploma is a short test of one table, a step towards a Toets. Every
+// table has two: the "diploma" (no time limit, to show the child knows the
+// sums) and after that the "sneldiploma" (a roomy time limit, to show it
+// knows them fairly fast). A child may start a Toets once it has the
+// sneldiploma of every table of that test. LimitMS (0: no limit) and
+// MaxMistakes are defaults; the parent can change them.
+type Diploma struct {
+	Key         string `json:"key"`
+	Title       string `json:"title"`
+	Count       int    `json:"count"` // number of sums
+	LimitMS     int    `json:"limit_ms"`
+	MaxMistakes int    `json:"max_mistakes"`
+}
+
+// diplomaRepeat is how often every sum of the table comes by in a diploma.
+const diplomaRepeat = 2
+
+// Diplomas are the two diplomas of a table, by mode key.
+var Diplomas = map[string]Diploma{
+	"diploma":     {Key: "diploma", Title: "Tafeldiploma", Count: 10 * diplomaRepeat, LimitMS: 0, MaxMistakes: 1},
+	"sneldiploma": {Key: "sneldiploma", Title: "Sneldiploma", Count: 10 * diplomaRepeat, LimitMS: 6000, MaxMistakes: 2},
+}
+
+// DiplomaKeys is the order in which the diplomas of a table are earned.
+var DiplomaKeys = []string{"diploma", "sneldiploma"}
+
+// DiplomaPath is the order in which the tables are shown, easy to hard.
+// The child is free to pick any of them.
+var DiplomaPath = []int{1, 10, 2, 5, 3, 4, 6, 7, 8, 9}
+
+// IsDiploma reports whether a mode is a diploma of one table.
+func IsDiploma(mode string) bool { _, ok := Diplomas[mode]; return ok }
+
+// IsTest reports whether a round of this mode has a fixed list of sums and
+// is passed or not: a Toets or a Diploma.
+func IsTest(mode string) bool { return IsToets(mode) || IsDiploma(mode) }
+
+// DiplomaSums returns the sums of a diploma: every sum A x table with A
+// 1..10, diplomaRepeat times, shuffled per pass so that the same sum never
+// comes twice in a row.
+func DiplomaSums(table int, rnd *rand.Rand) []string {
+	var items []string
+	for pass := 0; pass < diplomaRepeat; pass++ {
+		part := make([]string, 10)
+		for a := 1; a <= 10; a++ {
+			part[a-1] = fmt.Sprintf("%dx%d", a, table)
+		}
+		rnd.Shuffle(len(part), func(i, j int) { part[i], part[j] = part[j], part[i] })
+		if n := len(items); n > 0 && items[n-1] == part[0] {
+			part[0], part[1] = part[1], part[0]
+		}
+		items = append(items, part...)
 	}
 	return items
 }

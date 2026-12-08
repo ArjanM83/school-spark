@@ -1,14 +1,14 @@
-// Keersommen: choose the tables and the game.
+// Keersommen: choose the tables and the game, and below that the road to
+// the tests: per table a tafeldiploma and a sneldiploma, then the test.
 import { useEffect, useRef, useState } from 'react'
 import { StarCount, TopBar } from '../../components/common'
-import { Gift, MapIcon } from '../../components/Icons'
+import { Gift, Lock, MapIcon } from '../../components/Icons'
 import { api, secs, type Player, type Progress, type ToetsInfo } from '../../lib/api'
 import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
 import { defaultTables } from '../registry'
+import { DiplomaStamp, TABLE_COLORS, diplomaRoute, hasDiploma } from './Diploma'
 import { trickyList } from './questions'
-
-const TABLE_COLORS = ['#ff6fae', '#ff9f43', '#ffc93c', '#4fd8a8', '#36c2c2', '#57b8ff', '#7d8bff', '#9b6bff', '#c86bff', '#ff7ac6']
 
 export function tablesOf(player: Player): number[] {
   const t = player.prefs?.tafels?.tables
@@ -123,24 +123,66 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
           </div>
           {best.lastig ? <div className="mode-best">Record: {best.lastig}</div> : <div className="mode-best new">Nog niet gespeeld</div>}
         </button>
-        {toetsen.map((t, i) => {
-          const st = progress?.toetsen?.[t.key]
-          return (
-            <button key={t.key} className={`mode-card toets pop-in ${st?.passed_at ? 'passed' : ''}`} style={{ animationDelay: `${0.24 + i * 0.08}s` }}
-              onClick={() => { sfx.tap(); go(`p/${player.id}/rekenen/tafels/toets/${t.key}`) }}>
-              <div className="mode-art">
-                {t.prize.has_image ? <img className="mode-prize" src={api.prizeUrl(t.key, t.prize.updated)} alt="" /> : <Gift size={70} />}
-              </div>
-              <div className="mode-title">{t.title}</div>
-              <div className="mode-text">
-                {t.count} sommen, {secs(t.limit_ms, t.limit_ms % 1000 ? 1 : 0)} per som, {t.max_mistakes === 0 ? 'geen fouten' : `hooguit ${t.max_mistakes} fout${t.max_mistakes === 1 ? '' : 'en'}`}.
-                {t.prize.title ? ` Haal hem en win: ${t.prize.title}!` : ''}
-              </div>
-              {st?.passed_at ? <div className="mode-best">Gehaald!</div> : st && st.attempts > 0 ? <div className="mode-best">Beste: {st.best_correct} van {t.count}</div> : <div className="mode-best new">Nog niet gedaan</div>}
-            </button>
-          )
-        })}
       </div>
+
+      <h2 className="section-title center">Diploma's en toetsen</h2>
+      {toetsen.map((t, ti) => {
+        // Tables that an earlier test already showed are not repeated.
+        const earlier = toetsen.slice(0, ti).flatMap((x) => x.need)
+        const own = t.need.filter((tb) => !earlier.includes(tb))
+        const st = progress?.toetsen?.[t.key]
+        const locked = !!st?.locked
+        return (
+          <section key={t.key} className="card road pop-in" style={{ animationDelay: `${0.24 + ti * 0.08}s` }}>
+            <h3 className="road-title">Op weg naar de {t.title}</h3>
+            <div className="road-text">
+              Haal van elke tafel eerst het <b>tafeldiploma</b> (zonder klok) en daarna het <b>sneldiploma</b> (met klok).
+              {own.length < t.need.length ? ' De sneldiploma\'s van de tafels hierboven tellen ook mee.' : ''} Heb je ze allemaal? Dan gaat de toets open!
+            </div>
+            <div className="road-nodes">
+              {own.map((tb) => {
+                const got = hasDiploma(progress, 'diploma', tb)
+                const fast = hasDiploma(progress, 'sneldiploma', tb)
+                const fastLocked = !got && player.role !== 'ouder'
+                return (
+                  <div key={tb} className={`road-node ${fast ? 'done' : ''}`} style={{ ['--c' as string]: TABLE_COLORS[tb - 1] }}>
+                    <div className="rn-bubble"><span className="rn-num">{tb}</span><span className="rn-label">tafel</span></div>
+                    <button className={`stamp-btn ${got ? 'got' : 'open'}`} onClick={() => { sfx.tap(); go(diplomaRoute(player.id, tb, 'diploma')) }}>
+                      <DiplomaStamp mode="diploma" size={34} off={!got} />
+                      <span>{got ? 'Diploma ✓' : 'Diploma'}</span>
+                    </button>
+                    <button className={`stamp-btn ${fast ? 'got' : fastLocked ? 'locked' : 'open'}`} disabled={fastLocked}
+                      onClick={() => { sfx.tap(); go(diplomaRoute(player.id, tb, 'sneldiploma')) }}>
+                      {fastLocked ? <Lock size={30} /> : <DiplomaStamp mode="sneldiploma" size={34} off={!fast} />}
+                      <span>{fast ? 'Snel ✓' : 'Snel'}</span>
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            <button className={`toets-banner ${st?.passed_at ? 'passed' : ''} ${locked ? 'locked' : ''}`}
+              onClick={() => { sfx.tap(); go(`p/${player.id}/rekenen/tafels/toets/${t.key}`) }}>
+              {t.prize.has_image ? <img className="tb-prize" src={api.prizeUrl(t.key, t.prize.updated)} alt="" /> : <span className="tb-gift"><Gift size={80} /></span>}
+              <span className="tb-text">
+                <b>{t.title}</b>
+                <span>
+                  {t.count} sommen, {secs(t.limit_ms, t.limit_ms % 1000 ? 1 : 0)} per som, {t.max_mistakes === 0 ? 'geen fouten' : `hooguit ${t.max_mistakes} fout${t.max_mistakes === 1 ? '' : 'en'}`}.
+                  {t.prize.title ? ` Haal hem en win: ${t.prize.title}!` : ''}
+                </span>
+                {st && st.need > 0 && !st.passed_at && (
+                  <span className="road-progress">
+                    <span className="rp-bar"><span style={{ width: `${(st.have / st.need) * 100}%` }} /></span>
+                    <span className="rp-text">{st.have} van de {st.need} sneldiploma's</span>
+                  </span>
+                )}
+              </span>
+              {st?.passed_at ? <span className="mode-best">Gehaald!</span>
+                : locked ? <span className="tb-lock"><Lock size={44} /></span>
+                : <span className="go-chip">{st && st.attempts > 0 ? `Beste: ${st.best_correct} van ${t.count}` : 'Start'}</span>}
+            </button>
+          </section>
+        )
+      })}
 
       <button className="kaart-link card" onClick={() => go(`p/${player.id}/rekenen/tafels/kaart`)}>
         <span className="qi"><MapIcon size={30} /></span>

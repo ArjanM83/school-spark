@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"testing"
 )
@@ -106,6 +107,25 @@ func TestToetsSums(t *testing.T) {
 	}
 	if len(g5) != 60 || focus != 40 {
 		t.Fatalf("toets5: %d sums, %d focus", len(g5), focus)
+	}
+	if n4, n5 := Toetsen["toets4"].Need(), Toetsen["toets5"].Need(); fmt.Sprint(n4) != "[1 10 2 5 3 4]" || len(n5) != 10 {
+		t.Fatalf("need: %v %v", n4, n5)
+	}
+	for i := 0; i < 50; i++ {
+		d := DiplomaSums(7, rnd)
+		count := map[string]int{}
+		for j, it := range d {
+			count[it]++
+			if _, tb, err := ParseTafel(it); err != nil || tb != 7 || (j > 0 && d[j-1] == it) {
+				t.Fatalf("bad diploma sums %v", d)
+			}
+		}
+		if len(d) != 20 || len(count) != 10 {
+			t.Fatalf("diploma has %d sums, %d different", len(d), len(count))
+		}
+	}
+	if !IsTest("diploma") || !IsTest("toets4") || IsTest("reis") || IsToets("sneldiploma") {
+		t.Fatal("IsTest")
 	}
 	if ToetsStars(true, 60, 60) != 3 || ToetsStars(false, 40, 60) != 2 || ToetsStars(false, 20, 60) != 1 || ToetsStars(false, 5, 60) != 0 {
 		t.Fatal("toets stars")

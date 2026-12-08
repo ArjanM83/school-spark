@@ -76,9 +76,18 @@ export type Progress = {
   recent_rounds: Round[]
   levels: Record<string, number>
   toetsen: Record<string, ToetsStand>
+  // per diploma mode ("diploma", "sneldiploma") and per table ("3")
+  diplomas: Record<string, Record<string, DiplomaStand>>
 }
 
-export type ToetsStand = { attempts: number; best_correct: number; best_avg_ms: number; passed_at: string }
+// locked: a child first earns the sneldiploma of every table of the test (have of need).
+export type ToetsStand = { attempts: number; best_correct: number; best_avg_ms: number; passed_at: string; locked: boolean; have: number; need: number }
+
+export type DiplomaStand = { attempts: number; best_correct: number; passed_at: string }
+
+// A diploma of one table: "diploma" (no time limit: limit_ms 0) and "sneldiploma".
+export type DiplomaKind = { key: string; title: string; count: number; limit_ms: number; max_mistakes: number }
+export type DiplomaInfo = { kinds: DiplomaKind[]; path: number[] }
 
 export type AnswerResult = { correct: boolean; expected: string; points: number; streak: number; score: number }
 
@@ -95,7 +104,7 @@ export type PlayerTotals = Player & { answers: number; correct: number; days: nu
 
 export type Scoreboard = { modes: Record<string, Round[]>; players: PlayerTotals[] }
 
-export type ToetsSettings = { sums: string[]; limit_ms: number; max_mistakes: number }
+export type ToetsSettings = { table?: number; sums: string[]; limit_ms: number; max_mistakes: number }
 
 export type Prize = { title: string; has_image: boolean; updated: string }
 
@@ -109,6 +118,7 @@ export type ToetsInfo = {
   limit_ms: number
   max_mistakes: number
   count: number
+  need: number[]
   prize: Prize
 }
 
@@ -213,6 +223,7 @@ export const api = {
   unlock: (id: number, pin: string) => call<{ token: string }>('POST', `api/players/${id}/unlock`, { pin }),
   presence: (id: number, p: { view: string; detail: string; round_id: number }) => call<{ ok: boolean }>('PUT', `api/players/${id}/presence`, p),
   toetsen: () => call<ToetsInfo[]>('GET', 'api/toetsen'),
+  diplomas: () => call<DiplomaInfo>('GET', 'api/diplomas'),
   prizeUrl: (key: string, updated: string) => `api/toetsen/${key}/prize?v=${encodeURIComponent(updated)}`,
   live: () => call<LivePlayer[]>('GET', 'api/ouder/live'),
   insights: (id: number) => call<Insights>('GET', `api/ouder/players/${id}/insights?exercise=tafels`),

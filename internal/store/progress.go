@@ -21,6 +21,8 @@ type Progress struct {
 	Recent   []Round               `json:"recent_rounds"`
 	Levels   map[string]int        `json:"levels"`
 	Toetsen  map[string]ToetsStand `json:"toetsen"`
+	// Diplomas: per diploma mode and per table ("3") how the player did.
+	Diplomas map[string]map[string]DiplomaStand `json:"diplomas"`
 }
 
 // ToetsStand is how a player did on a test so far.
@@ -29,6 +31,10 @@ type ToetsStand struct {
 	BestCorrect int    `json:"best_correct"`
 	BestAvgMS   int64  `json:"best_avg_ms"` // of the passed attempts, else 0
 	PassedAt    string `json:"passed_at"`   // first time passed, "" if never
+	// Locked: the player first has to earn sneldiplomas (Have of Need).
+	Locked bool `json:"locked"`
+	Have   int  `json:"have"`
+	Need   int  `json:"need"`
 }
 
 // Progress builds the progress of a player for an exercise.
@@ -67,6 +73,9 @@ func (s *Store) Progress(playerID int64, exercise string) (Progress, error) {
 			out.Best[mode] = best[0].Score
 		}
 	}
+	if out.Diplomas, err = s.DiplomaStands(playerID, exercise); err != nil {
+		return out, err
+	}
 	out.Toetsen = map[string]ToetsStand{}
 	for _, k := range game.ToetsKeys {
 		var t ToetsStand
@@ -81,6 +90,7 @@ func (s *Store) Progress(playerID int64, exercise string) (Progress, error) {
 			s.db.QueryRow(`SELECT COALESCE(MIN((SELECT AVG(a.ms) FROM answers a WHERE a.round_id = r.id AND a.correct = 1)), 0)
 				FROM rounds r WHERE r.player_id = ? AND r.mode = ? AND r.passed = 1`, playerID, k).Scan(&t.BestAvgMS)
 		}
+		t.Locked, t.Have, t.Need = toetsLock(p, game.Toetsen[k], out.Diplomas, t.PassedAt != "")
 		out.Toetsen[k] = t
 	}
 	out.Recent, err = s.Rounds(playerID, exercise, "", "", 10)

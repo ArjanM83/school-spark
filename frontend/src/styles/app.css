@@ -523,6 +523,48 @@ p { margin: 0.4em 0; }
 .po-name { font-size: 26px; font-weight: 700; color: var(--purple-d); }
 .passed-chip { background: #e3fbf0; color: var(--mint-d); padding: 2px 10px; border-radius: 999px; font-size: 14px; }
 
+/* ---- the road to a test: diplomas per table --------------------------- */
+.road { margin-top: 20px; }
+.road-title { font-size: 26px; font-weight: 700; text-align: center; }
+.road-text { font-size: 18px; color: var(--ink-2); text-align: center; max-width: 720px; margin: 6px auto 18px; }
+.road-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.road-node { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px 12px; border-radius: 22px; background: #faf7ff;
+  border: 3px solid #efe6ff; }
+.road-node.done { background: #f0fcf6; border-color: #bff0da; }
+.rn-bubble { width: 78px; height: 78px; border-radius: 50%; background: var(--c); color: #fff; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; box-shadow: 0 5px 0 rgba(0,0,0,.14); margin-bottom: 4px; }
+.rn-num { font-size: 34px; font-weight: 700; line-height: 1; }
+.rn-label { font-size: 13px; font-weight: 550; opacity: .9; }
+.stamp-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border-radius: 16px; background: #fff; font-weight: 650; font-size: 17px;
+  border: 3px solid #e3d8ff; box-shadow: 0 4px 0 #d6c4ff; transition: transform .1s, box-shadow .1s; color: var(--purple-d); }
+.stamp-btn:hover:not(:disabled) { transform: translateY(-2px); }
+.stamp-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 #d6c4ff; }
+.stamp-btn.open { border-color: var(--pink); box-shadow: 0 4px 0 var(--pink-d); color: var(--pink-d); }
+.stamp-btn.got { border-color: #bff0da; box-shadow: 0 4px 0 #9fe3c6; color: var(--mint-d); background: #f4fffa; }
+.stamp-btn.locked { border-color: #ece6f5; box-shadow: none; color: var(--muted); background: #f7f4fb; }
+.stamp-btn.locked svg { opacity: .45; }
+.stamp-btn span { flex: 1; text-align: left; white-space: nowrap; }
+.road .toets-banner { border-radius: 24px; padding: 16px 18px; transition: transform .12s; }
+.road .toets-banner:hover { transform: translateY(-3px); }
+.toets-banner.locked { border-color: #e3d8ff; background: linear-gradient(120deg, #fff 0%, #faf7ff 100%); }
+.toets-banner.locked .tb-prize { filter: saturate(.75); }
+.tb-lock { flex: none; align-self: center; width: 76px; height: 76px; border-radius: 50%; background: #f1ebfb; display: grid; place-items: center; }
+.road-progress { display: flex; align-items: center; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
+.rp-bar { flex: 1; min-width: 120px; height: 16px; background: #efe6ff; border-radius: 999px; overflow: hidden; }
+.rp-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--pink), var(--purple)); border-radius: 999px; transition: width .4s; }
+.rp-text { font-weight: 650; color: var(--purple-d); white-space: nowrap; }
+.lock-box { display: flex; align-items: center; gap: 16px; background: #f7f2ff; border: 3px solid #e3d8ff; border-radius: 22px; padding: 16px 18px; margin: 18px 0;
+  font-size: 19px; }
+.lock-box svg { flex: none; }
+.diploma-badge.table { background: var(--c); color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.15); }
+.db-num { font-size: 40px; line-height: 1; }
+.stamp-box { display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; }
+.stamp-box .pb-title { margin-top: 0; font-size: 20px; }
+.dip-stamp { margin: 10px 0 2px; }
+.next-step { display: flex; align-items: center; gap: 16px; font-size: 19px; margin-bottom: 20px; }
+.next-step svg { flex: none; }
+.next-step b { font-size: 22px; }
+
 .mode-card.toets { border: 3px solid #ffe2a8; }
 .mode-card.toets.passed { border-color: #bff0da; }
 .mode-prize { max-height: 80px; max-width: 150px; object-fit: contain; border-radius: 12px; }
@@ -660,6 +702,13 @@ p { margin: 0.4em 0; }
   .board-meta { display: none; }
   .rainbow-path { margin-right: 60px; }
   .topbar-title { font-size: 20px; }
+}
+@media (max-width: 600px) {
+  .road-nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .road .toets-banner { flex-wrap: wrap; }
+  .road .toets-banner .tb-prize, .road .toets-banner .tb-gift { width: 80px; height: 80px; }
+  .tb-lock { width: 60px; height: 60px; }
+  .next-step, .lock-box, .stamp-box { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

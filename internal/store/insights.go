@@ -63,7 +63,7 @@ type Insights struct {
 	Items    []ItemStat  `json:"items"`
 	Slow     []ItemStat  `json:"slow"`
 	Missed   []ItemStat  `json:"missed"`
-	Toetsen  []Round     `json:"toetsen"`
+	Toetsen  []Round     `json:"toetsen"` // tests and diplomas, newest first
 	Recent   []Round     `json:"recent_rounds"`
 }
 
@@ -233,7 +233,7 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 	}
 	out.Rounds = len(rounds)
 	out.Toetsen = []Round{}
-	for _, k := range game.ToetsKeys {
+	for _, k := range append(append([]string{}, game.ToetsKeys...), game.DiplomaKeys...) {
 		rs, err := s.Rounds(playerID, exercise, k, "", 100)
 		if err != nil {
 			return out, err
