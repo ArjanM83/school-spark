@@ -186,12 +186,13 @@ function Passed({ player, table, kind, next, result, total, back }: {
         </div>
       ) : toets && stand ? (
         <div className="card next-step">
-          {stand.locked ? <Lock size={56} /> : <StarIcon size={56} />}
+          {stand.have < stand.need ? <Lock size={56} /> : <StarIcon size={56} />}
           <div>
-            {stand.locked ? (
+            {stand.have < stand.need ? (
               <>
                 <b>Je hebt nu {stand.have} van de {stand.need} sneldiploma's.</b>
                 <div>Nog {stand.need - stand.have} en dan mag je de {toets.title} doen!</div>
+                {!stand.locked && <div>Als ouder mag je de toets nu al proberen.</div>}
               </>
             ) : (
               <>
