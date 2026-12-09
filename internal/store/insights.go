@@ -27,7 +27,10 @@ type DayStat struct {
 	Stat
 	Days    int         `json:"days,omitempty"` // practice days in the week
 	Rounds  int         `json:"rounds"`
-	Minutes float64     `json:"minutes"` // active time, see activeMinutes
+	Minutes float64     `json:"minutes"` // time in the rounds, see activeMinutes
+	// Between is the time in the app between the rounds (result, diploma,
+	// choosing the next game, the stal), see appMinutes.
+	Between float64     `json:"between"`
 	Tables  []TablePart `json:"tables"`
 }
 
@@ -68,7 +71,8 @@ type Insights struct {
 	Total    Stat        `json:"total"`
 	Days     int         `json:"days"`
 	Rounds   int         `json:"rounds"`
-	Minutes  float64     `json:"minutes"`
+	Minutes  float64     `json:"minutes"` // in the rounds
+	Between  float64     `json:"between"` // in the app between the rounds
 	First    string      `json:"first"`
 	Last     string      `json:"last"`
 	Last7    Stat        `json:"last7"`
@@ -182,19 +186,29 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 	for _, m := range active {
 		out.Minutes += m
 	}
+	app, err := s.appMinutes(playerID, exercise, all)
+	if err != nil {
+		return out, err
+	}
 	weekRows := map[string][]row{}
+	weekBetween := map[string]float64{}
 	var weekOrder []string
 	for _, day := range dayOrder {
 		rs := byDay[day]
-		out.Daily = append(out.Daily, period(day, rs, active))
+		ds := period(day, rs, active)
+		ds.Between = max(0, app[day]-ds.Minutes)
+		out.Between += ds.Between
+		out.Daily = append(out.Daily, ds)
 		wk := monday(day)
 		if _, ok := weekRows[wk]; !ok {
 			weekOrder = append(weekOrder, wk)
 		}
 		weekRows[wk] = append(weekRows[wk], rs...)
+		weekBetween[wk] += ds.Between
 	}
 	for _, wk := range weekOrder {
 		ws := period(wk, weekRows[wk], active)
+		ws.Between = weekBetween[wk]
 		d, _ := time.Parse("2006-01-02", wk)
 		_, ws.Week = d.ISOWeek()
 		days := map[string]bool{}
@@ -347,4 +361,44 @@ func monday(day string) string {
 		return day
 	}
 	return d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7)).Format("2006-01-02")
+}
+
+// appPause: a quiet spell longer than this means the player stopped.
+const appPause = 5 * time.Minute
+
+// appMinutes is the time per day a player was in the app: from moment to
+// moment of activity (a round started or finished, an answer), leaving
+// out pauses longer than appPause.
+func (s *Store) appMinutes(playerID int64, exercise string, all []row) (map[string]float64, error) {
+	var ts []time.Time
+	add := func(v string) {
+		if t, err := time.ParseInLocation("2006-01-02 15:04:05", v, time.Local); err == nil {
+			ts = append(ts, t)
+		}
+	}
+	for _, r := range all {
+		add(r.at)
+	}
+	q, err := s.db.Query(`SELECT started, COALESCE(finished, '') FROM rounds WHERE player_id = ? AND exercise = ?`, playerID, exercise)
+	if err != nil {
+		return nil, err
+	}
+	defer q.Close()
+	for q.Next() {
+		var a, b string
+		if err := q.Scan(&a, &b); err != nil {
+			return nil, err
+		}
+		add(a)
+		add(b)
+	}
+	sort.Slice(ts, func(i, j int) bool { return ts[i].Before(ts[j]) })
+	out := map[string]float64{}
+	for i := 1; i < len(ts); i++ {
+		gap := ts[i].Sub(ts[i-1])
+		if day := ts[i].Format("2006-01-02"); day == ts[i-1].Format("2006-01-02") && gap <= appPause {
+			out[day] += gap.Minutes()
+		}
+	}
+	return out, q.Err()
 }

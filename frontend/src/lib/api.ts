@@ -142,7 +142,7 @@ export type LivePlayer = {
 export type Stat = { answers: number; correct: number; accuracy: number; median_ms: number }
 export type TablePart = Stat & { table: number }
 // A practice day, or in weekly a week (day is then the Monday).
-export type DayStat = Stat & { day: string; week?: number; days?: number; rounds: number; minutes: number; tables: TablePart[] }
+export type DayStat = Stat & { day: string; week?: number; days?: number; rounds: number; minutes: number; between: number; tables: TablePart[] }
 export type TableStat = Stat & { table: number; early: Stat; late: Stat; levels: Record<string, number> }
 export type ItemStat = Stat & { item: string; level: Level; recent: boolean[] | null; recent_ms: number }
 
@@ -152,6 +152,7 @@ export type Insights = {
   days: number
   rounds: number
   minutes: number
+  between: number
   first: string
   last: string
   last7: Stat

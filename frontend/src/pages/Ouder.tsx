@@ -143,7 +143,7 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
     <>
       <h2 className="section-title">{ins.player.name}: hoe gaat het?</h2>
       <div className="tiles">
-        <Tile label="Geoefend" value={`${ins.days} ${ins.days === 1 ? 'dag' : 'dagen'}`} sub={`${t.answers} sommen in ${ins.rounds} rondes, ${Math.round(ins.minutes)} min`} />
+        <Tile label="Geoefend" value={`${ins.days} ${ins.days === 1 ? 'dag' : 'dagen'}`} sub={`${t.answers} sommen in ${ins.rounds} rondes, ${Math.round(ins.minutes + ins.between)} min in de app`} />
         <Tile label="Goed" value={pct(t.accuracy)} sub={compare(ins, 'accuracy')} hint="alles bij elkaar; per dag en per tafel in de grafieken" />
         <Tile label="Snelheid" value={secs(t.median_ms)} sub={compare(ins, 'speed')} hint="mediaan van de goede antwoorden" />
         <Tile label="Diploma's" value={`${diplomaCount(ins.toetsen, 'sneldiploma')} snel`} sub={`${diplomaCount(ins.toetsen, 'diploma')} tafeldiploma's (van de 10 tafels)`} />
@@ -322,6 +322,10 @@ function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
     ...used.map((s) => ({ label: s.label, color: s.color, values: list.map((d) => { const p = part(d, s); return p.correct >= MIN_POINT ? p.median_ms / 1000 : null }) })),
     { label: 'Alles samen', color: 'var(--ink-2)', dashed: true, values: list.map((d) => (d.correct ? d.median_ms / 1000 : null)) },
   ]
+  const minutes: Line[] = [
+    { label: 'In de sommen', color: 'var(--purple)', values: list.map((d) => d.minutes) },
+    { label: 'Tussendoor', color: '#cdb8ff', values: list.map((d) => d.between) },
+  ]
   const sec = (v: number) => `${v.toFixed(1).replace('.', ',')} s`
   return (
     <>
@@ -335,8 +339,9 @@ function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
         </div>
       </div>
       <div className="chart-row two">
-        <ChartCard title={`Minuten ${per}`} note="actieve tijd: van begin tot eind van elke ronde, een pauze van meer dan 2 minuten op één som telt als 2 minuten">
-          <Chart plots={plots} lines={[{ label: 'Minuten', color: 'var(--purple)', values: list.map((d) => d.minutes) }]} kind="bar" fmt={(v) => `${Math.round(v)} min`} />
+        <ChartCard title={`Minuten ${per}`} note="de hele staaf is de tijd in de app; een pauze van meer dan 5 minuten telt als gestopt. In de sommen: van begin tot eind van elke ronde (meer dan 2 minuten op één som telt als 2). Tussendoor: uitslag, diploma, het volgende spel kiezen, de stal">
+          <Legend lines={minutes} />
+          <Chart plots={plots} lines={minutes} kind="stack" fmt={(v) => `${Math.round(v)} min`} />
         </ChartCard>
         <ChartCard title={`Sommen ${per}`} note="per tafel gestapeld; ook de sommen uit toetsen en diploma's">
           <Legend lines={count} />
