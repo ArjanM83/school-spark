@@ -138,12 +138,14 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
   if (ins.total.answers === 0) return <div className="card muted">{ins.player.name} heeft nog niet geoefend.</div>
   const t = ins.total
   const series = seriesFor(ins.player.groep)
+  const k = ins.toetsklaar
   const toetsOnly = ins.toetsen.filter((r) => !isDiploma(r))
   return (
     <>
       <h2 className="section-title">{ins.player.name}: hoe gaat het?</h2>
       <div className="tiles">
         <Tile label="Geoefend" value={`${ins.days} ${ins.days === 1 ? 'dag' : 'dagen'}`} sub={`${t.answers} sommen in ${ins.rounds} rondes, ${Math.round(ins.minutes + ins.between)} min in de app`} />
+        <Tile label="Toetsklaar" value={pct(k.total ? k.ready / k.total : 0)} sub={`${k.ready} van de ${k.total} sommen van de ${k.title.replace('Tafeltoets', 'toets')} binnen ${secs(k.limit_ms)}`} hint={KLAAR_UITLEG} />
         <Tile label="Goed" value={pct(t.accuracy)} sub={compare(ins, 'accuracy')} hint="alles bij elkaar; per dag en per tafel in de grafieken" />
         <Tile label="Snelheid" value={secs(t.median_ms)} sub={compare(ins, 'speed')} hint="mediaan van de goede antwoorden" />
         <Tile label="Diploma's" value={`${diplomaCount(ins.toetsen, 'sneldiploma')} snel`} sub={`${diplomaCount(ins.toetsen, 'diploma')} tafeldiploma's (van de 10 tafels)`} />
@@ -252,6 +254,8 @@ function ChartCard({ title, note, children }: { title: string; note?: string; ch
 // The charts per day or per week. Sums, accuracy and speed are split per
 // times table: a day of table 1 and a day of table 3 are not alike.
 
+const KLAAR_UITLEG = 'Een som is toetsklaar als ze hem de laatste 3 keer goed had en de middelste van die 3 tijden binnen de tijd per som van de toets lag. Elke som telt één keer, dus een makkelijke en een moeilijke tafel wegen even zwaar. Het tafeldiploma (antwoord met OK) telt niet mee.'
+
 // EARLY_LATE matches earlyLate in internal/store/insights.go.
 const EARLY_LATE = 20
 // A point in a line per table needs this many answers (right answers for
@@ -305,6 +309,7 @@ type Plot = { label: string; title: string }
 type Line = { label: string; color: string; values: (number | null)[]; dashed?: boolean }
 
 function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
+  const k = ins.toetsklaar
   const [week, setWeek] = useState(false)
   const list = (week ? ins.weekly : ins.daily).slice(week ? -12 : -21)
   const per = week ? 'per week' : 'per dag'
@@ -338,6 +343,10 @@ function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
           {week ? `${list.length} ${list.length === 1 ? 'week' : 'weken'}` : `de laatste ${list.length} oefendagen`}; tik op een {week ? 'week' : 'dag'} voor de cijfers.
         </div>
       </div>
+      <ChartCard title={`Toetsklaar ${per}`} note={`${KLAAR_UITLEG} ${week ? 'Een week toont de stand op de laatste oefendag van die week.' : 'De stand aan het eind van elke oefendag.'}`}>
+        <Chart plots={plots} lines={[{ label: 'Toetsklaar', color: 'var(--purple)', values: list.map((d) => (k.total ? (d.ready / k.total) * 100 : 0)) }]} kind="line" max={100} wide
+          fmt={(v) => `${Math.round(v)}% (${Math.round((v * k.total) / 100)} van de ${k.total} sommen)`} />
+      </ChartCard>
       <div className="chart-row two">
         <ChartCard title={`Minuten ${per}`} note="de hele staaf is de tijd in de app; een pauze van meer dan 5 minuten telt als gestopt. In de sommen: van begin tot eind van elke ronde (meer dan 2 minuten op één som telt als 2). Tussendoor: uitslag, diploma, het volgende spel kiezen, de stal">
           <Legend lines={minutes} />
@@ -376,10 +385,11 @@ function Legend({ lines }: { lines: Line[] }) {
 // Chart: bars (one series), stacked bars or lines (a series per table),
 // thin marks, a recessive grid, and a tooltip with every series on hover
 // or tap.
-function Chart({ plots, lines, fmt, kind, max }: { plots: Plot[]; lines: Line[]; fmt: (v: number) => string; kind: 'bar' | 'stack' | 'line'; max?: number }) {
+function Chart({ plots, lines, fmt, kind, max, wide }: { plots: Plot[]; lines: Line[]; fmt: (v: number) => string; kind: 'bar' | 'stack' | 'line'; max?: number; wide?: boolean }) {
   const [hover, setHover] = useState<number | null>(null)
   const ref = useRef<SVGSVGElement>(null)
-  const W = 320, H = 160, L = 30, R = 8, T = 12, B = 24
+  // A wide chart spans the page; a wider viewBox keeps its text as small.
+  const W = wide ? 680 : 320, H = 160, L = 30, R = 8, T = 12, B = 24
   const n = plots.length
   const totals = plots.map((_, i) => lines.reduce((s, l) => s + (l.values[i] ?? 0), 0))
   const peak = kind === 'line' ? Math.max(1, ...lines.flatMap((l) => l.values.filter((v): v is number => v !== null))) : Math.max(1, ...totals)
@@ -415,7 +425,7 @@ function Chart({ plots, lines, fmt, kind, max }: { plots: Plot[]; lines: Line[];
             <text x={L - 5} y={y(t) + 4} className="axis" textAnchor="end">{Math.round(t * 10) / 10}</text>
           </g>
         ))}
-        {plots.map((p, i) => (i === 0 || i === n - 1 || n <= 7 ? (
+        {plots.map((p, i) => (i === 0 || i === n - 1 || n <= (wide ? 14 : 7) ? (
           <text key={i} x={px(i)} y={H - 6} className="axis" textAnchor={n > 1 && i === 0 && kind === 'line' ? 'start' : n > 1 && i === n - 1 && kind === 'line' ? 'end' : 'middle'}>
             {p.label}
           </text>

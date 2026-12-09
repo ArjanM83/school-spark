@@ -56,7 +56,10 @@ with a unicorn theme:
   `activeMinutes`), sums stacked per table, and accuracy and speed as a
   line per table (`DayStat.Tables`). The palette holds six tables of the
   child's groep plus a grey rest (`seriesFor` in `Ouder.tsx`), never more
-  hues;
+  hues. **Toetsklaar** (`toetsklaar` in `insights.go`) is the progress
+  measure on top: the share of the sums of the child's test whose last 3
+  answers were right with a median within the test's limit per sum,
+  tafeldiploma answers left out; per day the stand at the end of the day;
 - **superspeciale unicorns** (`Special` in `game.Unicorns`, from 130 to
   1000 stars): their own section in the stal, with a glow (`Aura`),
   twinkling stars (`Sparkle`) and a rainbow horn and wings (`Rainbow`).

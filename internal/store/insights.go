@@ -32,6 +32,9 @@ type DayStat struct {
 	// choosing the next game, the stal), see appMinutes.
 	Between float64     `json:"between"`
 	Tables  []TablePart `json:"tables"`
+	// Ready is how many sums of the child's test were toetsklaar at the end
+	// of the day (of the week), see Toetsklaar.
+	Ready int `json:"ready"`
 }
 
 // TablePart is the share of one times table in a day or a week.
@@ -79,6 +82,7 @@ type Insights struct {
 	Prev7    Stat        `json:"prev7"`
 	Daily    []DayStat   `json:"daily"`
 	Weekly   []DayStat   `json:"weekly"`
+	Klaar    Toetsklaar  `json:"toetsklaar"`
 	Tables   []TableStat `json:"tables"`
 	Items    []ItemStat  `json:"items"`
 	Slow     []ItemStat  `json:"slow"`
@@ -86,6 +90,23 @@ type Insights struct {
 	Toetsen  []Round     `json:"toetsen"` // tests and diplomas, newest first
 	Recent   []Round     `json:"recent_rounds"`
 }
+
+// Toetsklaar measures how far a child is from its test, in a way that
+// does not depend on which tables it practised that day: of every sum of
+// the test, are the last readyWindow answers right, with a median time
+// within the test's limit per sum? Each sum counts once, so an easy sum and
+// a hard one weigh the same, and a day with one table leaves the others as
+// they were. Answers in the tafeldiploma do not count: there the answer is
+// confirmed with OK, which is slower by itself.
+type Toetsklaar struct {
+	Toets   string `json:"toets"`
+	Title   string `json:"title"`
+	Total   int    `json:"total"` // sums of the test
+	LimitMS int    `json:"limit_ms"`
+	Ready   int    `json:"ready"` // now
+}
+
+const readyWindow = 3
 
 type row struct {
 	round   int64
@@ -190,6 +211,10 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 	if err != nil {
 		return out, err
 	}
+	ready, err := s.toetsklaar(p, exercise, all, &out.Klaar)
+	if err != nil {
+		return out, err
+	}
 	weekRows := map[string][]row{}
 	weekBetween := map[string]float64{}
 	var weekOrder []string
@@ -197,6 +222,7 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 		rs := byDay[day]
 		ds := period(day, rs, active)
 		ds.Between = max(0, app[day]-ds.Minutes)
+		ds.Ready = ready[day]
 		out.Between += ds.Between
 		out.Daily = append(out.Daily, ds)
 		wk := monday(day)
@@ -209,6 +235,11 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 	for _, wk := range weekOrder {
 		ws := period(wk, weekRows[wk], active)
 		ws.Between = weekBetween[wk]
+		for _, ds := range out.Daily {
+			if monday(ds.Day) == wk {
+				ws.Ready = ds.Ready // ends as the last practice day of the week
+			}
+		}
 		d, _ := time.Parse("2006-01-02", wk)
 		_, ws.Week = d.ISOWeek()
 		days := map[string]bool{}
@@ -401,4 +432,82 @@ func (s *Store) appMinutes(playerID int64, exercise string, all []row) (map[stri
 		}
 	}
 	return out, q.Err()
+}
+
+// toetsklaar fills k for the test of the player's groep and returns the
+// number of ready sums at the end of every practice day.
+func (s *Store) toetsklaar(p Player, exercise string, all []row, k *Toetsklaar) (map[string]int, error) {
+	key := game.ToetsKeys[len(game.ToetsKeys)-1]
+	for _, tk := range game.ToetsKeys {
+		if game.Toetsen[tk].Groep >= p.Groep {
+			key = tk
+			break
+		}
+	}
+	t, err := s.Toets(key)
+	if err != nil {
+		return nil, err
+	}
+	sums := map[string]bool{}
+	for _, tb := range t.Need() {
+		for a := 1; a <= 10; a++ {
+			sums[itemKey(a, tb)] = true
+		}
+	}
+	*k = Toetsklaar{Toets: key, Title: t.Title, Total: len(sums), LimitMS: t.LimitMS}
+
+	q, err := s.db.Query(`SELECT id, mode FROM rounds WHERE player_id = ? AND exercise = ?`, p.ID, exercise)
+	if err != nil {
+		return nil, err
+	}
+	modes := map[int64]string{}
+	for q.Next() {
+		var id int64
+		var m string
+		if err := q.Scan(&id, &m); err != nil {
+			q.Close()
+			return nil, err
+		}
+		modes[id] = m
+	}
+	q.Close()
+
+	last := map[string][]row{} // the latest answers per sum
+	isReady := func(item string) bool {
+		rs := last[item]
+		if len(rs) < readyWindow {
+			return false
+		}
+		var ms []int64
+		for _, r := range rs {
+			if !r.correct {
+				return false
+			}
+			ms = append(ms, r.ms)
+		}
+		return median(ms) <= int64(t.LimitMS)
+	}
+	count := func() int {
+		n := 0
+		for item := range sums {
+			if isReady(item) {
+				n++
+			}
+		}
+		return n
+	}
+	out := map[string]int{}
+	for i, r := range all {
+		if sums[r.item] && modes[r.round] != "diploma" {
+			last[r.item] = append(last[r.item], r)
+			if len(last[r.item]) > readyWindow {
+				last[r.item] = last[r.item][1:]
+			}
+		}
+		if day := r.at[:10]; i == len(all)-1 || all[i+1].at[:10] != day {
+			out[day] = count()
+		}
+	}
+	k.Ready = count()
+	return out, nil
 }
