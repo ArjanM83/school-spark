@@ -28,6 +28,10 @@ export type UnicornDef = {
   horn: string
   accessory: string
   wings: boolean
+  special?: boolean
+  aura?: string
+  sparkle?: boolean
+  rainbow?: boolean
 }
 
 export type Catalog = { unicorns: UnicornDef[]; modes: Record<string, string> }
@@ -136,7 +140,9 @@ export type LivePlayer = {
 }
 
 export type Stat = { answers: number; correct: number; accuracy: number; median_ms: number }
-export type DayStat = Stat & { day: string; rounds: number; minutes: number }
+export type TablePart = Stat & { table: number }
+// A practice day, or in weekly a week (day is then the Monday).
+export type DayStat = Stat & { day: string; week?: number; days?: number; rounds: number; minutes: number; tables: TablePart[] }
 export type TableStat = Stat & { table: number; early: Stat; late: Stat; levels: Record<string, number> }
 export type ItemStat = Stat & { item: string; level: Level; recent: boolean[] | null; recent_ms: number }
 
@@ -151,6 +157,7 @@ export type Insights = {
   last7: Stat
   prev7: Stat
   daily: DayStat[]
+  weekly: DayStat[]
   tables: TableStat[]
   items: ItemStat[]
   slow: ItemStat[]

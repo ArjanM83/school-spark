@@ -243,6 +243,16 @@ func TestToetsAndParent(t *testing.T) {
 	if err != nil || in.Total.Answers != 351 || len(in.Toetsen) != 16 || in.Total.MedianMS != 3000 || len(in.Daily) != 1 {
 		t.Fatalf("insights: %+v %v", in.Total, err)
 	}
+	if len(in.Weekly) != 1 || in.Weekly[0].Answers != 351 || in.Weekly[0].Days != 1 || in.Weekly[0].Week == 0 {
+		t.Fatalf("weekly: %+v", in.Weekly)
+	}
+	parts := 0
+	for _, tp := range in.Daily[0].Tables {
+		parts += tp.Answers
+	}
+	if parts != 351 || in.Daily[0].Minutes <= 0 {
+		t.Fatalf("daily per table: %d answers, %.2f min", parts, in.Daily[0].Minutes)
+	}
 	if err := st.SetPrize("toets4", "Cadeautje", "image/png", []byte("png")); err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar, Loading, StarCount, TopBar, formatDate } from '../components/common'
 import { Clock, Gift } from '../components/Icons'
 import { parseItem } from '../exercises/tafels/questions'
-import { api, secs, type DiplomaKind, type Insights, type ItemStat, type LivePlayer, type Player, type Round, type Stat, type ToetsInfo } from '../lib/api'
+import { api, secs, type DiplomaKind, type Insights, type ItemStat, type LivePlayer, type Player, type DayStat, type Round, type Stat, type ToetsInfo } from '../lib/api'
 import { go } from '../lib/router'
 
 const MODE_NAMES: Record<string, string> = {
@@ -137,36 +137,27 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
   if (!ins) return <Loading />
   if (ins.total.answers === 0) return <div className="card muted">{ins.player.name} heeft nog niet geoefend.</div>
   const t = ins.total
+  const series = seriesFor(ins.player.groep)
   const toetsOnly = ins.toetsen.filter((r) => !isDiploma(r))
   return (
     <>
       <h2 className="section-title">{ins.player.name}: hoe gaat het?</h2>
       <div className="tiles">
         <Tile label="Geoefend" value={`${ins.days} ${ins.days === 1 ? 'dag' : 'dagen'}`} sub={`${t.answers} sommen in ${ins.rounds} rondes, ${Math.round(ins.minutes)} min`} />
-        <Tile label="Goed" value={pct(t.accuracy)} sub={trend(ins.last7, ins.prev7, 'accuracy')} />
-        <Tile label="Snelheid" value={secs(t.median_ms)} sub={trend(ins.last7, ins.prev7, 'speed')} hint="mediaan van de goede antwoorden" />
+        <Tile label="Goed" value={pct(t.accuracy)} sub={compare(ins, 'accuracy')} hint="alles bij elkaar; per dag en per tafel in de grafieken" />
+        <Tile label="Snelheid" value={secs(t.median_ms)} sub={compare(ins, 'speed')} hint="mediaan van de goede antwoorden" />
         <Tile label="Diploma's" value={`${diplomaCount(ins.toetsen, 'sneldiploma')} snel`} sub={`${diplomaCount(ins.toetsen, 'diploma')} tafeldiploma's (van de 10 tafels)`} />
         <Tile label="Tafeltoetsen" value={toetsValue(toetsOnly)} sub={toetsOnly.length ? `${toetsOnly.length} keer gedaan` : 'nog niet gedaan'} />
       </div>
 
-      <div className="chart-row">
-        <ChartCard title="Sommen per dag">
-          <Chart days={ins.daily} value={(d) => d.answers} fmt={(v) => `${v} sommen`} kind="bar" />
-        </ChartCard>
-        <ChartCard title="Percentage goed per dag">
-          <Chart days={ins.daily} value={(d) => d.accuracy * 100} fmt={(v) => `${Math.round(v)}% goed`} kind="line" max={100} />
-        </ChartCard>
-        <ChartCard title="Antwoordtijd per dag" note="mediaan van de goede antwoorden; lager is sneller">
-          <Chart days={ins.daily} value={(d) => d.median_ms / 1000} fmt={(v) => `${v.toFixed(1).replace('.', ',')} s`} kind="line" />
-        </ChartCard>
-      </div>
+      <Charts ins={ins} series={series} />
 
       <div className="card">
         <h3 className="side-title">Per tafel</h3>
         <div className="table-scroll">
           <table className="data-table">
             <thead>
-              <tr><th>Tafel</th><th>Sommen</th><th>Goed</th><th>Tijd</th><th>Eerst → nu</th><th>Kent</th></tr>
+              <tr><th>Tafel</th><th>Sommen</th><th>Goed</th><th>Tijd</th><th>Tijd begin → nu</th><th>Kent</th></tr>
             </thead>
             <tbody>
               {ins.tables.map((tb) => (
@@ -181,6 +172,11 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="chart-note">
+          Tijd is de mediaan van de goede antwoorden. <b>Begin → nu</b> zet de eerste {EARLY_LATE} sommen van een tafel naast de
+          laatste {EARLY_LATE} (zolang er nog geen {EARLY_LATE * 2} zijn: de eerste helft naast de tweede helft), zodat je ziet of een tafel
+          sneller gaat. <b>Kent</b> is het aantal sommen van die tafel op Goed of Super.
         </div>
       </div>
 
@@ -209,15 +205,21 @@ function toetsValue(rs: Round[]): string {
   return '-'
 }
 
-function trend(last: Stat, prev: Stat, what: 'accuracy' | 'speed'): string {
-  if (!last.answers) return 'deze week nog niet geoefend'
-  if (!prev.answers) return what === 'accuracy' ? `deze week ${pct(last.accuracy)}` : `deze week ${secs(last.median_ms)}`
-  if (what === 'accuracy') {
-    const d = Math.round((last.accuracy - prev.accuracy) * 100)
-    return `deze week ${pct(last.accuracy)} (${d >= 0 ? '+' : ''}${d} tegen vorige week)`
+// compare: the latest day (or week, once there are two) next to the one
+// before, for the tile under the total.
+function compare(ins: Insights, what: 'accuracy' | 'speed'): string {
+  const weeks = ins.weekly.length >= 2
+  const list = weeks ? ins.weekly : ins.daily
+  const fmt = (s: Stat) => (what === 'accuracy' ? pct(s.accuracy) : secs(s.median_ms))
+  const name = (d: DayStat, i: number) => {
+    if (weeks) return i === list.length - 1 && d.day === mondayOf(today()) ? 'deze week' : `week ${d.week}`
+    return d.day === today() ? 'vandaag' : dayLabel(d.day)
   }
-  const d = (last.median_ms - prev.median_ms) / 1000
-  return `deze week ${secs(last.median_ms)} (${d <= 0 ? '' : '+'}${d.toFixed(1).replace('.', ',')} s tegen vorige week)`
+  const last = list[list.length - 1]
+  if (!last) return ''
+  const prev = list[list.length - 2]
+  if (!prev) return `${name(last, list.length - 1)} ${fmt(last)}`
+  return `${name(last, list.length - 1)} ${fmt(last)}, ${weeks ? `week ${prev.week}` : dayLabel(prev.day)} ${fmt(prev)}`
 }
 
 function arrow(before: number, after: number) {
@@ -247,31 +249,157 @@ function ChartCard({ title, note, children }: { title: string; note?: string; ch
   )
 }
 
-type Day = Insights['daily'][number]
+// The charts per day or per week. Sums, accuracy and speed are split per
+// times table: a day of table 1 and a day of table 3 are not alike.
 
-// One series per chart (no legend needed; the title names it), thin marks,
-// a recessive grid, and a tooltip on hover or tap.
-function Chart({ days, value, fmt, kind, max }: { days: Day[]; value: (d: Day) => number; fmt: (v: number) => string; kind: 'bar' | 'line'; max?: number }) {
+// EARLY_LATE matches earlyLate in internal/store/insights.go.
+const EARLY_LATE = 20
+// A point in a line per table needs this many answers (right answers for
+// the time): a median of two answers says little.
+const MIN_POINT = 5
+
+const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+function mondayOf(day: string): string {
+  const d = new Date(day + 'T12:00')
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const shortDate = (d: string) => new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
+function weekLabel(d: DayStat): string {
+  const end = new Date(d.day + 'T12:00')
+  end.setDate(end.getDate() + 6)
+  const e = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
+  return `Week ${d.week} (${shortDate(d.day)} t/m ${shortDate(e)}, ${d.days} ${d.days === 1 ? 'dag' : 'dagen'})`
+}
+
+// A series is one table, or the tables folded together as "the rest". The
+// categorical palette has room for six tables and a grey rest (never more
+// hues): the tables of the child's own groep get a colour of their own.
+// The colour stays with the table whatever the period shows.
+type Series = { key: string; label: string; tables: number[]; color: string }
+const HUES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17']
+const REST = '#a39db3'
+function seriesFor(groep: number): Series[] {
+  const own = groep >= 5 ? [3, 4, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 10]
+  const rest = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((t) => !own.includes(t))
+  return [
+    ...own.map((t, i) => ({ key: `t${t}`, label: `Tafel ${t}`, tables: [t], color: HUES[i] })),
+    { key: 'rest', label: `Tafels ${rest.join(', ').replace(/, (\d+)$/, ' en $1')}`, tables: rest, color: REST },
+  ]
+}
+
+// part: the answers of one series in a day or week. For the folded rest
+// the time is the median per table weighted by its right answers.
+function part(d: DayStat, s: Series): Stat {
+  const ps = d.tables.filter((p) => s.tables.includes(p.table))
+  const answers = ps.reduce((n, p) => n + p.answers, 0)
+  const correct = ps.reduce((n, p) => n + p.correct, 0)
+  const median = correct ? ps.reduce((n, p) => n + p.median_ms * p.correct, 0) / correct : 0
+  return { answers, correct, accuracy: answers ? correct / answers : 0, median_ms: Math.round(median) }
+}
+
+type Plot = { label: string; title: string }
+type Line = { label: string; color: string; values: (number | null)[]; dashed?: boolean }
+
+function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
+  const [week, setWeek] = useState(false)
+  const list = (week ? ins.weekly : ins.daily).slice(week ? -12 : -21)
+  const per = week ? 'per week' : 'per dag'
+  const plots: Plot[] = list.map((d) => week
+    ? { label: `wk ${d.week}`, title: weekLabel(d) }
+    : { label: `${d.day.slice(8, 10)}-${d.day.slice(5, 7)}`, title: dayLabel(d.day) })
+  // Only the series that occur in this period, in their fixed order.
+  const used = series.filter((s) => list.some((d) => part(d, s).answers > 0))
+  const count: Line[] = used.map((s) => ({ label: s.label, color: s.color, values: list.map((d) => part(d, s).answers) }))
+  const acc: Line[] = [
+    ...used.map((s) => ({ label: s.label, color: s.color, values: list.map((d) => { const p = part(d, s); return p.answers >= MIN_POINT ? p.accuracy * 100 : null }) })),
+    { label: 'Alles samen', color: 'var(--ink-2)', dashed: true, values: list.map((d) => (d.answers ? d.accuracy * 100 : null)) },
+  ]
+  const speed: Line[] = [
+    ...used.map((s) => ({ label: s.label, color: s.color, values: list.map((d) => { const p = part(d, s); return p.correct >= MIN_POINT ? p.median_ms / 1000 : null }) })),
+    { label: 'Alles samen', color: 'var(--ink-2)', dashed: true, values: list.map((d) => (d.correct ? d.median_ms / 1000 : null)) },
+  ]
+  const sec = (v: number) => `${v.toFixed(1).replace('.', ',')} s`
+  return (
+    <>
+      <div className="chart-head">
+        <div className="seg" role="group" aria-label="periode">
+          <button className={week ? '' : 'on'} onClick={() => setWeek(false)}>Per dag</button>
+          <button className={week ? 'on' : ''} onClick={() => setWeek(true)}>Per week</button>
+        </div>
+        <div className="muted">
+          {week ? `${list.length} ${list.length === 1 ? 'week' : 'weken'}` : `de laatste ${list.length} oefendagen`}; tik op een {week ? 'week' : 'dag'} voor de cijfers.
+        </div>
+      </div>
+      <div className="chart-row two">
+        <ChartCard title={`Minuten ${per}`} note="actieve tijd: van begin tot eind van elke ronde, een pauze van meer dan 2 minuten op één som telt als 2 minuten">
+          <Chart plots={plots} lines={[{ label: 'Minuten', color: 'var(--purple)', values: list.map((d) => d.minutes) }]} kind="bar" fmt={(v) => `${Math.round(v)} min`} />
+        </ChartCard>
+        <ChartCard title={`Sommen ${per}`} note="per tafel gestapeld; ook de sommen uit toetsen en diploma's">
+          <Legend lines={count} />
+          <Chart plots={plots} lines={count} kind="stack" fmt={(v) => `${v} sommen`} />
+        </ChartCard>
+        <ChartCard title={`Percentage goed ${per}`} note={`een lijn per tafel, een punt op een ${week ? 'week' : 'dag'} met minstens ${MIN_POINT} sommen van die tafel; gestreept is alles samen`}>
+          <Legend lines={acc} />
+          <Chart plots={plots} lines={acc} kind="line" fmt={(v) => `${Math.round(v)}%`} max={100} />
+        </ChartCard>
+        <ChartCard title={`Antwoordtijd ${per}`} note={`mediaan van de goede antwoorden, lager is sneller; een punt vanaf ${MIN_POINT} goede antwoorden`}>
+          <Legend lines={speed} />
+          <Chart plots={plots} lines={speed} kind="line" fmt={sec} />
+        </ChartCard>
+      </div>
+    </>
+  )
+}
+
+function Legend({ lines }: { lines: Line[] }) {
+  return (
+    <div className="legend">
+      {lines.map((l) => (
+        <span key={l.label} className="legend-item">
+          <span className={`swatch ${l.dashed ? 'dashed' : ''}`} style={{ background: l.dashed ? undefined : l.color, borderColor: l.color }} />
+          {l.label}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+// Chart: bars (one series), stacked bars or lines (a series per table),
+// thin marks, a recessive grid, and a tooltip with every series on hover
+// or tap.
+function Chart({ plots, lines, fmt, kind, max }: { plots: Plot[]; lines: Line[]; fmt: (v: number) => string; kind: 'bar' | 'stack' | 'line'; max?: number }) {
   const [hover, setHover] = useState<number | null>(null)
   const ref = useRef<SVGSVGElement>(null)
-  const data = days.slice(-21)
-  const W = 320, H = 150, L = 30, R = 8, T = 12, B = 24
-  const vals = data.map(value)
-  const top = max ?? niceMax(Math.max(1, ...vals))
-  const x = (i: number) => (data.length === 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (data.length - 1))
-  const bw = Math.max(4, Math.min(22, ((W - L - R) / Math.max(1, data.length)) * 0.6))
-  const xb = (i: number) => L + ((i + 0.5) * (W - L - R)) / data.length
+  const W = 320, H = 160, L = 30, R = 8, T = 12, B = 24
+  const n = plots.length
+  const totals = plots.map((_, i) => lines.reduce((s, l) => s + (l.values[i] ?? 0), 0))
+  const peak = kind === 'line' ? Math.max(1, ...lines.flatMap((l) => l.values.filter((v): v is number => v !== null))) : Math.max(1, ...totals)
+  const top = max ?? niceMax(peak)
+  const x = (i: number) => (n === 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (n - 1))
+  const bw = Math.max(4, Math.min(22, ((W - L - R) / Math.max(1, n)) * 0.6))
+  const xb = (i: number) => L + ((i + 0.5) * (W - L - R)) / n
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
-  const px = kind === 'bar' ? xb : x
+  const px = kind === 'line' ? x : xb
   const ticks = [0, top / 2, top]
   const pick = (clientX: number) => {
     const box = ref.current?.getBoundingClientRect()
-    if (!box || !data.length) return
+    if (!box || !n) return
     const sx = ((clientX - box.left) / box.width) * W
     let best = 0
-    data.forEach((_, i) => { if (Math.abs(px(i) - sx) < Math.abs(px(best) - sx)) best = i })
+    plots.forEach((_, i) => { if (Math.abs(px(i) - sx) < Math.abs(px(best) - sx)) best = i })
     setHover(best)
   }
+  // A table's line joins its own points and skips the days without enough
+  // sums of that table, so its course stays visible across the days.
+  const segments = (l: Line) => {
+    const pts = l.values.flatMap((v, i) => (v === null ? [] : [`${x(i)},${y(v)}`]))
+    return pts.length > 1 ? [pts] : []
+  }
+  const tipLeft = hover === null ? 0 : Math.min(80, Math.max(20, (px(hover) / W) * 100))
   return (
     <div className="chart">
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="grafiek"
@@ -282,25 +410,58 @@ function Chart({ days, value, fmt, kind, max }: { days: Day[]; value: (d: Day) =
             <text x={L - 5} y={y(t) + 4} className="axis" textAnchor="end">{Math.round(t * 10) / 10}</text>
           </g>
         ))}
-        {data.map((d, i) => (i === 0 || i === data.length - 1 || data.length <= 7 ? (
-          <text key={d.day} x={px(i)} y={H - 6} className="axis" textAnchor={data.length > 1 && i === 0 && kind === 'line' ? 'start' : data.length > 1 && i === data.length - 1 && kind === 'line' ? 'end' : 'middle'}>
-            {d.day.slice(8, 10)}-{d.day.slice(5, 7)}
+        {plots.map((p, i) => (i === 0 || i === n - 1 || n <= 7 ? (
+          <text key={i} x={px(i)} y={H - 6} className="axis" textAnchor={n > 1 && i === 0 && kind === 'line' ? 'start' : n > 1 && i === n - 1 && kind === 'line' ? 'end' : 'middle'}>
+            {p.label}
           </text>
         ) : null))}
-        {kind === 'bar' ? data.map((d, i) => {
-          const h = Math.max(0, y(0) - y(vals[i]))
-          return <path key={d.day} className={`bar ${hover === i ? 'on' : ''}`} d={roundedBar(xb(i) - bw / 2, y(0) - h, bw, h)} />
-        }) : (
-          <>
-            <polyline className="line" points={data.map((_, i) => `${x(i)},${y(vals[i])}`).join(' ')} />
-            {data.map((d, i) => <circle key={d.day} className={`pt ${hover === i ? 'on' : ''}`} cx={x(i)} cy={y(vals[i])} r={hover === i ? 5 : 4} />)}
-          </>
-        )}
+        {kind !== 'line' && plots.map((p, i) => {
+          // Stacked from the baseline, a 2px surface gap between the parts;
+          // only the top part has rounded corners.
+          let base = y(0)
+          const parts = lines.map((l) => l.values[i] ?? 0)
+          const last = parts.reduce((k, v, j) => (v > 0 ? j : k), -1)
+          return (
+            <g key={p.label + i} className={`stack ${hover === i ? 'on' : ''}`}>
+              {parts.map((v, j) => {
+                if (v <= 0) return null
+                const h = y(0) - y(v)
+                const yy = base - h
+                base = yy
+                const gap = j === last ? 0 : Math.min(2, h / 2)
+                return j === last
+                  ? <path key={j} d={roundedBar(xb(i) - bw / 2, yy, bw, h)} fill={lines[j].color} />
+                  : <rect key={j} x={xb(i) - bw / 2} y={yy + gap} width={bw} height={Math.max(0, h - gap)} fill={lines[j].color} />
+              })}
+            </g>
+          )
+        })}
+        {kind === 'line' && lines.map((l) => (
+          <g key={l.label}>
+            {segments(l).map((pts, k) => (
+              <polyline key={k} className="line" points={pts.join(' ')} style={{ stroke: l.color }} strokeDasharray={l.dashed ? '5 4' : undefined} />
+            ))}
+            {!l.dashed && l.values.map((v, i) => (v === null ? null : (
+              <circle key={i} className="pt" cx={x(i)} cy={y(v)} r={hover === i ? 5 : 4} style={{ fill: l.color }} />
+            )))}
+          </g>
+        ))}
         {hover !== null && <line className="cross" x1={px(hover)} x2={px(hover)} y1={T} y2={H - B} />}
       </svg>
-      {hover !== null && data[hover] && (
-        <div className="chart-tip" style={{ left: `${(px(hover) / W) * 100}%` }}>
-          <b>{dayLabel(data[hover].day)}</b> {fmt(vals[hover])}
+      {hover !== null && plots[hover] && (
+        <div className="chart-tip multi" style={{ left: `${tipLeft}%` }}>
+          <b>{plots[hover].title}</b>
+          {kind === 'stack' && <div>{fmt(totals[hover])} in totaal</div>}
+          {lines.map((l) => {
+            const v = l.values[hover]
+            if (v === null || (kind !== 'line' && !v)) return null
+            return (
+              <div key={l.label} className="tip-row">
+                {lines.length > 1 && <span className={`swatch ${l.dashed ? 'dashed' : ''}`} style={{ background: l.dashed ? undefined : l.color, borderColor: l.color }} />}
+                {lines.length > 1 ? `${l.label}: ` : ''}{fmt(v)}
+              </div>
+            )
+          })}
         </div>
       )}
     </div>

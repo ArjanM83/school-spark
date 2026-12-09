@@ -289,8 +289,15 @@ type Unicorn struct {
 	Snout     string   `json:"snout"`
 	Mane      []string `json:"mane"`
 	Horn      string   `json:"horn"`
-	Accessory string   `json:"accessory"` // "", "star", "flower", "bow", "glasses", "crown", "moon", "heart"
+	Accessory string   `json:"accessory"` // "", "star", "flower", "bow", "glasses", "crown", "moon", "heart", "butterfly", "snowflake", "bubbles", "planet", "rainbow", "tiara"
 	Wings     bool     `json:"wings"`
+	// The superspeciale unicorns, far beyond the first stable, have extras:
+	// Special marks the card, Aura is a glow behind the head, Sparkle adds
+	// twinkling stars and Rainbow colours horn and wings with the mane.
+	Special bool   `json:"special,omitempty"`
+	Aura    string `json:"aura,omitempty"`
+	Sparkle bool   `json:"sparkle,omitempty"`
+	Rainbow bool   `json:"rainbow,omitempty"`
 }
 
 // Unicorns is the stable, in order of unlocking. Keys are stored; never
@@ -308,6 +315,17 @@ var Unicorns = []Unicorn{
 	{Key: "aurora", Name: "Aurora", Need: 64, Body: "#fdf2ff", Snout: "#f6dcff", Mane: []string{"#00d4a8", "#7b6cff", "#ff6ec7", "#4fc3ff"}, Horn: "#fff", Accessory: "star", Wings: true},
 	{Key: "kosmos", Name: "Kosmos", Need: 78, Body: "#2e2a5a", Snout: "#433d7a", Mane: []string{"#ff79c6", "#8be9fd", "#bd93f9", "#f1fa8c"}, Horn: "#f1fa8c", Accessory: "moon", Wings: true},
 	{Key: "koningin", Name: "Koningin Goudhoorn", Need: 95, Body: "#fffaf0", Snout: "#fff0d0", Mane: []string{"#ffcc33", "#ff8fc7", "#c08bff", "#ffcc33"}, Horn: "#ffbf00", Accessory: "crown", Wings: true},
+	// The superspeciale unicorns: a long way to go, one at a time.
+	{Key: "parelmoer", Name: "Parelmoer", Need: 130, Body: "#fffafd", Snout: "#fbe8f3", Mane: []string{"#ffc6e4", "#d9c6ff", "#bfeaff", "#fff0b3"}, Horn: "#f3d7ff", Accessory: "heart", Special: true, Aura: "#ffd1ec", Sparkle: true},
+	{Key: "vlinderdans", Name: "Vlinderdans", Need: 170, Body: "#fff6ec", Snout: "#ffe6cc", Mane: []string{"#ff9a3c", "#b06bff", "#ffd23f", "#ff6fa6"}, Horn: "#ffc46b", Accessory: "butterfly", Wings: true, Special: true, Aura: "#ffe0b8"},
+	{Key: "winterwonder", Name: "Winterwonder", Need: 215, Body: "#f4fbff", Snout: "#dff2ff", Mane: []string{"#8fd8ff", "#ffffff", "#b7c4ff", "#d6f5ff"}, Horn: "#e3f6ff", Accessory: "snowflake", Wings: true, Special: true, Aura: "#bfe9ff", Sparkle: true},
+	{Key: "zeeparel", Name: "Zeeparel", Need: 265, Body: "#e8fffb", Snout: "#ccf7f0", Mane: []string{"#1fc8c8", "#3a8dff", "#7ff0e0", "#9b7bff"}, Horn: "#9ff3ff", Accessory: "bubbles", Special: true, Aura: "#a8f0ea", Rainbow: true},
+	{Key: "feniks", Name: "Feniks", Need: 330, Body: "#fff4e6", Snout: "#ffe2c2", Mane: []string{"#ff4d4d", "#ff9f1c", "#ffd60a", "#ff6b35"}, Horn: "#ffb703", Wings: true, Special: true, Aura: "#ffb35c", Sparkle: true, Rainbow: true},
+	{Key: "melkweg", Name: "Melkweg", Need: 410, Body: "#1d1b45", Snout: "#2f2b66", Mane: []string{"#ff79c6", "#8be9fd", "#bd93f9", "#50fa7b"}, Horn: "#fff3a6", Accessory: "planet", Wings: true, Special: true, Aura: "#8f7bff", Sparkle: true, Rainbow: true},
+	{Key: "regenboogprinses", Name: "Regenboogprinses", Need: 500, Body: "#fffafc", Snout: "#ffeaf3", Mane: []string{"#ff5f7e", "#ffa53b", "#ffe14d", "#5fdc8a", "#4fb4ff", "#a77bff"}, Horn: "#ffd45c", Accessory: "rainbow", Wings: true, Special: true, Aura: "#ffc2e2", Sparkle: true, Rainbow: true},
+	{Key: "diamanta", Name: "Diamanta", Need: 625, Body: "#f5f7ff", Snout: "#e6eaff", Mane: []string{"#b9c6ff", "#9fe8ff", "#e8d4ff", "#ffffff"}, Horn: "#c9f1ff", Accessory: "tiara", Wings: true, Special: true, Aura: "#cfe0ff", Sparkle: true, Rainbow: true},
+	{Key: "sterrenfee", Name: "Sterrenfee", Need: 800, Body: "#fff8e8", Snout: "#ffefc8", Mane: []string{"#ffcc33", "#ff8fc7", "#7cc8ff", "#c08bff"}, Horn: "#ffd45c", Accessory: "star", Wings: true, Special: true, Aura: "#ffe58a", Sparkle: true, Rainbow: true},
+	{Key: "wonderhoorn", Name: "Wonderhoorn", Need: 1000, Body: "#fffdf5", Snout: "#fff3d6", Mane: []string{"#ff5f7e", "#ffa53b", "#ffe14d", "#5fdc8a", "#4fb4ff", "#a77bff", "#ff7de9"}, Horn: "#ffbf00", Accessory: "crown", Wings: true, Special: true, Aura: "#ffd84d", Sparkle: true, Rainbow: true},
 }
 
 // UnlockedBy returns the keys of the unicorns that total stars unlock.

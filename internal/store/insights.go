@@ -18,16 +18,31 @@ type Stat struct {
 	MedianMS int64   `json:"median_ms"`
 }
 
-// DayStat is one practice day.
+// DayStat is one practice day, or (in Weekly) one week: Day is then the
+// Monday and Week the ISO week number. Tables splits the answers per times
+// table, so a day of table 1 and a day of table 3 can be told apart.
 type DayStat struct {
-	Day string `json:"day"`
+	Day  string `json:"day"`
+	Week int    `json:"week,omitempty"`
 	Stat
-	Rounds  int     `json:"rounds"`
-	Minutes float64 `json:"minutes"` // time spent answering
+	Days    int         `json:"days,omitempty"` // practice days in the week
+	Rounds  int         `json:"rounds"`
+	Minutes float64     `json:"minutes"` // active time, see activeMinutes
+	Tables  []TablePart `json:"tables"`
 }
 
-// TableStat is one times table; Early and Late are the first and second
-// half of its answers, to see whether it gets better.
+// TablePart is the share of one times table in a day or a week.
+type TablePart struct {
+	Table int `json:"table"`
+	Stat
+}
+
+// earlyLate is how many answers Early and Late of a table look at: its
+// first and its last 20, or the two halves while it has fewer than 40.
+const earlyLate = 20
+
+// TableStat is one times table; Early and Late are its first and its
+// latest answers (earlyLate each), to see whether it gets better.
 type TableStat struct {
 	Table int `json:"table"`
 	Stat
@@ -59,6 +74,7 @@ type Insights struct {
 	Last7    Stat        `json:"last7"`
 	Prev7    Stat        `json:"prev7"`
 	Daily    []DayStat   `json:"daily"`
+	Weekly   []DayStat   `json:"weekly"`
 	Tables   []TableStat `json:"tables"`
 	Items    []ItemStat  `json:"items"`
 	Slow     []ItemStat  `json:"slow"`
@@ -109,7 +125,7 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 	if err != nil {
 		return Insights{}, err
 	}
-	out := Insights{Player: p, Exercise: exercise, Daily: []DayStat{}, Tables: []TableStat{}, Items: []ItemStat{},
+	out := Insights{Player: p, Exercise: exercise, Daily: []DayStat{}, Weekly: []DayStat{}, Tables: []TableStat{}, Items: []ItemStat{},
 		Slow: []ItemStat{}, Missed: []ItemStat{}}
 	q, err := s.db.Query(`SELECT round_id, item, correct, ms, at FROM answers WHERE player_id = ? AND exercise = ? ORDER BY id`, playerID, exercise)
 	if err != nil {
@@ -155,20 +171,38 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 		}
 		byItem[r.item] = append(byItem[r.item], r)
 		rounds[r.round] = true
-		out.Minutes += float64(r.ms) / 60000
 	}
 	out.Last7, out.Prev7 = stat(last7), stat(prev7)
 	out.Days = len(dayOrder)
+	active, err := s.activeMinutes(playerID, exercise, all)
+	if err != nil {
+		return out, err
+	}
+	out.Minutes = 0
+	for _, m := range active {
+		out.Minutes += m
+	}
+	weekRows := map[string][]row{}
+	var weekOrder []string
 	for _, day := range dayOrder {
 		rs := byDay[day]
-		ds := DayStat{Day: day, Stat: stat(rs)}
-		seen := map[int64]bool{}
-		for _, r := range rs {
-			seen[r.round] = true
-			ds.Minutes += float64(r.ms) / 60000
+		out.Daily = append(out.Daily, period(day, rs, active))
+		wk := monday(day)
+		if _, ok := weekRows[wk]; !ok {
+			weekOrder = append(weekOrder, wk)
 		}
-		ds.Rounds = len(seen)
-		out.Daily = append(out.Daily, ds)
+		weekRows[wk] = append(weekRows[wk], rs...)
+	}
+	for _, wk := range weekOrder {
+		ws := period(wk, weekRows[wk], active)
+		d, _ := time.Parse("2006-01-02", wk)
+		_, ws.Week = d.ISOWeek()
+		days := map[string]bool{}
+		for _, r := range weekRows[wk] {
+			days[r.at[:10]] = true
+		}
+		ws.Days = len(days)
+		out.Weekly = append(out.Weekly, ws)
 	}
 
 	attempts := make([]game.Attempt, len(all))
@@ -183,7 +217,8 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 		}
 		ts := TableStat{Table: tb, Stat: stat(rs), Levels: map[string]int{}}
 		if len(rs) >= 6 {
-			ts.Early, ts.Late = stat(rs[:len(rs)/2]), stat(rs[len(rs)/2:])
+			n := min(earlyLate, len(rs)/2)
+			ts.Early, ts.Late = stat(rs[:n]), stat(rs[len(rs)-n:])
 		}
 		for a := 1; a <= 10; a++ {
 			if c, ok := cells[itemKey(a, tb)]; ok {
@@ -245,3 +280,71 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 }
 
 func itemKey(a, t int) string { return strconv.Itoa(a) + "x" + strconv.Itoa(t) }
+
+// period sums the answers of a day or a week, with the share per table.
+// A round counts towards the day of its first answer.
+func period(day string, rs []row, active map[int64]float64) DayStat {
+	ds := DayStat{Day: day, Stat: stat(rs), Tables: []TablePart{}}
+	seen := map[int64]bool{}
+	byTable := map[int][]row{}
+	for _, r := range rs {
+		if !seen[r.round] {
+			seen[r.round] = true
+			ds.Minutes += active[r.round]
+		}
+		if _, tb, err := game.ParseTafel(r.item); err == nil {
+			byTable[tb] = append(byTable[tb], r)
+		}
+	}
+	ds.Rounds = len(seen)
+	for tb := 1; tb <= 10; tb++ {
+		if len(byTable[tb]) > 0 {
+			ds.Tables = append(ds.Tables, TablePart{Table: tb, Stat: stat(byTable[tb])})
+		}
+	}
+	return ds
+}
+
+// activeMinutes is the time a player was busy per round: the duration of
+// a finished round (sums, feedback and all), or for a round that was left
+// halfway the time spent answering. A pause longer than two minutes on one
+// sum (walked away) counts as two minutes.
+func (s *Store) activeMinutes(playerID int64, exercise string, all []row) (map[int64]float64, error) {
+	const capMS = 2 * 60 * 1000
+	answering := map[int64]int64{}
+	excess := map[int64]int64{}
+	for _, r := range all {
+		answering[r.round] += min(r.ms, capMS)
+		excess[r.round] += max(0, r.ms-capMS)
+	}
+	q, err := s.db.Query(`SELECT id, duration_ms FROM rounds WHERE player_id = ? AND exercise = ? AND finished IS NOT NULL AND finished != ''`, playerID, exercise)
+	if err != nil {
+		return nil, err
+	}
+	defer q.Close()
+	dur := map[int64]int64{}
+	for q.Next() {
+		var id, ms int64
+		if err := q.Scan(&id, &ms); err != nil {
+			return nil, err
+		}
+		dur[id] = ms
+	}
+	out := map[int64]float64{}
+	for id, ms := range answering {
+		if d, ok := dur[id]; ok && d-excess[id] > ms {
+			ms = d - excess[id]
+		}
+		out[id] = float64(ms) / 60000
+	}
+	return out, q.Err()
+}
+
+// monday is the Monday of the week of a day (YYYY-MM-DD).
+func monday(day string) string {
+	d, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return day
+	}
+	return d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7)).Format("2006-01-02")
+}

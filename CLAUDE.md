@@ -51,7 +51,15 @@ with a unicorn theme:
   children: live (what they do and the current sum, from presence pings
   every page change, question and 15 s), insights (per day, per table, per
   sum: amount, accuracy, median time of right answers), tests, and the
-  test settings and prizes.
+  test settings and prizes. The charts switch between per day and per
+  week (ISO weeks, `Insights.Weekly`): active minutes (round durations,
+  `activeMinutes`), sums stacked per table, and accuracy and speed as a
+  line per table (`DayStat.Tables`). The palette holds six tables of the
+  child's groep plus a grey rest (`seriesFor` in `Ouder.tsx`), never more
+  hues;
+- **superspeciale unicorns** (`Special` in `game.Unicorns`, from 130 to
+  1000 stars): their own section in the stal, with a glow (`Aura`),
+  twinkling stars (`Sparkle`) and a rainbow horn and wings (`Rainbow`).
 
 Every answer stores its time (`ms`, from showing the sum to the answer).
 Speed in the overview is the median time of right answers.
