@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar, Loading, StarCount, TopBar, formatDate } from '../components/common'
 import { Clock, Gift } from '../components/Icons'
 import { parseItem } from '../exercises/tafels/questions'
-import { api, secs, type DiplomaKind, type Insights, type ItemStat, type LivePlayer, type Player, type DayStat, type Round, type Stat, type ToetsInfo } from '../lib/api'
+import { api, klaarScore, secs, type DiplomaKind, type Insights, type ItemStat, type LivePlayer, type Player, type DayStat, type Round, type Stat, type ToetsInfo } from '../lib/api'
 import { go } from '../lib/router'
 
 const MODE_NAMES: Record<string, string> = {
@@ -145,7 +145,7 @@ function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
       <h2 className="section-title">{ins.player.name}: hoe gaat het?</h2>
       <div className="tiles">
         <Tile label="Geoefend" value={`${ins.days} ${ins.days === 1 ? 'dag' : 'dagen'}`} sub={`${t.answers} sommen in ${ins.rounds} rondes, ${Math.round(ins.minutes + ins.between)} min in de app`} />
-        <Tile label="Toetsklaar" value={pct(k.total ? k.ready / k.total : 0)} sub={`${k.ready} van de ${k.total} sommen van de ${k.title.replace('Tafeltoets', 'toets')} binnen ${secs(k.limit_ms)}`} hint={KLAAR_UITLEG} />
+        <Tile label="Toetsklaar" value={pct(klaarScore(k, k.total))} sub={`${k.title.replace('Tafeltoets', 'Toets')}: ${k.ready} klaar (binnen ${secs(k.limit_ms)}) en ${k.near} bijna (binnen ${secs(k.near_ms)}) van de ${k.total} sommen`} hint={KLAAR_UITLEG} />
         <Tile label="Goed" value={pct(t.accuracy)} sub={compare(ins, 'accuracy')} hint="alles bij elkaar; per dag en per tafel in de grafieken" />
         <Tile label="Snelheid" value={secs(t.median_ms)} sub={compare(ins, 'speed')} hint="mediaan van de goede antwoorden" />
         <Tile label="Diploma's" value={`${diplomaCount(ins.toetsen, 'sneldiploma')} snel`} sub={`${diplomaCount(ins.toetsen, 'diploma')} tafeldiploma's (van de 10 tafels)`} />
@@ -254,7 +254,7 @@ function ChartCard({ title, note, children }: { title: string; note?: string; ch
 // The charts per day or per week. Sums, accuracy and speed are split per
 // times table: a day of table 1 and a day of table 3 are not alike.
 
-const KLAAR_UITLEG = 'Een som is toetsklaar als ze hem de laatste 3 keer goed had en de middelste van die 3 tijden binnen de tijd per som van de toets lag. Elke som telt één keer, dus een makkelijke en een moeilijke tafel wegen even zwaar. Het tafeldiploma (antwoord met OK) telt niet mee.'
+const KLAAR_UITLEG = 'Een som is klaar als ze hem de laatste 3 keer goed had en de middelste van die 3 tijden binnen de tijd per som van de toets lag; bijna als die tijd binnen 1,6 keer zo lang lag (bij 2,5 s: 4 s). Klaar telt als een hele som, bijna als een halve. Elke som telt één keer, dus een makkelijke en een moeilijke tafel wegen even zwaar. Het tafeldiploma (antwoord met OK) telt niet mee.'
 
 // EARLY_LATE matches earlyLate in internal/store/insights.go.
 const EARLY_LATE = 20
@@ -306,7 +306,8 @@ function part(d: DayStat, s: Series): Stat {
 }
 
 type Plot = { label: string; title: string }
-type Line = { label: string; color: string; values: (number | null)[]; dashed?: boolean }
+// tips, when given, replace the formatted value in the tooltip.
+type Line = { label: string; color: string; values: (number | null)[]; dashed?: boolean; tips?: string[] }
 
 function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
   const k = ins.toetsklaar
@@ -344,8 +345,11 @@ function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
         </div>
       </div>
       <ChartCard title={`Toetsklaar ${per}`} note={`${KLAAR_UITLEG} ${week ? 'Een week toont de stand op de laatste oefendag van die week.' : 'De stand aan het eind van elke oefendag.'}`}>
-        <Chart plots={plots} lines={[{ label: 'Toetsklaar', color: 'var(--purple)', values: list.map((d) => (k.total ? (d.ready / k.total) * 100 : 0)) }]} kind="line" max={100} wide
-          fmt={(v) => `${Math.round(v)}% (${Math.round((v * k.total) / 100)} van de ${k.total} sommen)`} />
+        <Chart plots={plots} lines={[{
+          label: 'Toetsklaar', color: 'var(--purple)', values: list.map((d) => klaarScore(d, k.total) * 100),
+          tips: list.map((d) => `${Math.round(klaarScore(d, k.total) * 100)}%: ${d.ready} klaar en ${d.near} bijna van de ${k.total} sommen`),
+        }]} kind="line" max={100} wide
+          fmt={(v) => `${Math.round(v)}%`} />
       </ChartCard>
       <div className="chart-row two">
         <ChartCard title={`Minuten ${per}`} note="de hele staaf is de tijd in de app; een pauze van meer dan 5 minuten telt als gestopt. In de sommen: van begin tot eind van elke ronde (meer dan 2 minuten op één som telt als 2). Tussendoor: uitslag, diploma, het volgende spel kiezen, de stal">
@@ -473,7 +477,7 @@ function Chart({ plots, lines, fmt, kind, max, wide }: { plots: Plot[]; lines: L
             return (
               <div key={l.label} className="tip-row">
                 {lines.length > 1 && <span className={`swatch ${l.dashed ? 'dashed' : ''}`} style={{ background: l.dashed ? undefined : l.color, borderColor: l.color }} />}
-                {lines.length > 1 ? `${l.label}: ` : ''}{fmt(v)}
+                {lines.length > 1 ? `${l.label}: ` : ''}{l.tips?.[hover] ?? fmt(v)}
               </div>
             )
           })}

@@ -142,10 +142,12 @@ export type LivePlayer = {
 export type Stat = { answers: number; correct: number; accuracy: number; median_ms: number }
 // Toetsklaar: how many sums of the child's test it knows at test level
 // (last three answers right, median within the limit), see insights.go.
-export type Toetsklaar = { toets: string; title: string; total: number; limit_ms: number; ready: number }
+// A bijna sum (right, but within near_ms) counts as half in the score.
+export type Toetsklaar = { toets: string; title: string; total: number; limit_ms: number; near_ms: number; ready: number; near: number }
+export const klaarScore = (k: { ready: number; near: number }, total: number) => (total ? (k.ready + k.near / 2) / total : 0)
 export type TablePart = Stat & { table: number }
 // A practice day, or in weekly a week (day is then the Monday).
-export type DayStat = Stat & { day: string; week?: number; days?: number; rounds: number; minutes: number; between: number; tables: TablePart[]; ready: number }
+export type DayStat = Stat & { day: string; week?: number; days?: number; rounds: number; minutes: number; between: number; tables: TablePart[]; ready: number; near: number }
 export type TableStat = Stat & { table: number; early: Stat; late: Stat; levels: Record<string, number> }
 export type ItemStat = Stat & { item: string; level: Level; recent: boolean[] | null; recent_ms: number }
 

@@ -22,7 +22,8 @@ func TestMonday(t *testing.T) {
 
 // TestToetsklaar: a sum is ready after three right answers with a median
 // within the limit; an answer in the tafeldiploma does not count, a wrong
-// one among the last three undoes it.
+// one among the last three undoes it. Within 4 s it is bijna, slower
+// neither.
 func TestToetsklaar(t *testing.T) {
 	st, err := Open(filepath.Join(t.TempDir(), "Database", "AM_DB.db"))
 	if err != nil {
@@ -47,18 +48,19 @@ func TestToetsklaar(t *testing.T) {
 		}
 	}
 	fast := [3]string{"2x3", "6", "1500"}
-	slow := [3]string{"3x3", "9", "4000"}
-	play("reis", `{"tables":[3]}`, fast, fast, slow, slow, slow)
+	slow := [3]string{"3x3", "9", "7000"}
+	near := [3]string{"4x3", "12", "3500"}
+	play("reis", `{"tables":[3]}`, fast, fast, slow, slow, slow, near, near, near)
 	in, err := st.Insights(kid.ID, "tafels")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k := in.Klaar; k.Toets != "toets4" || k.Total != 60 || k.LimitMS != 2500 || k.Ready != 0 {
+	if k := in.Klaar; k.Toets != "toets4" || k.Total != 60 || k.LimitMS != 2500 || k.NearMS != 4000 || k.Ready != 0 || k.Near != 1 {
 		t.Fatalf("two fast answers are not enough yet: %+v", k)
 	}
 	play("reis", `{"tables":[3]}`, fast)
 	in, _ = st.Insights(kid.ID, "tafels")
-	if in.Klaar.Ready != 1 || in.Daily[0].Ready != 1 || in.Weekly[0].Ready != 1 {
+	if in.Klaar.Ready != 1 || in.Daily[0].Ready != 1 || in.Weekly[0].Ready != 1 || in.Daily[0].Near != 1 {
 		t.Fatalf("2x3 ready, 3x3 too slow: %+v, day %d", in.Klaar, in.Daily[0].Ready)
 	}
 	play("reis", `{"tables":[3]}`, [3]string{"2x3", "5", "1500"})

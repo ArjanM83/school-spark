@@ -58,7 +58,8 @@ with a unicorn theme:
   child's groep plus a grey rest (`seriesFor` in `Ouder.tsx`), never more
   hues. **Toetsklaar** (`toetsklaar` in `insights.go`) is the progress
   measure on top: the share of the sums of the child's test whose last 3
-  answers were right with a median within the test's limit per sum,
+  answers were right with a median within the test's limit per sum
+  (a whole sum) or within 1.6 times that limit (bijna, half a sum),
   tafeldiploma answers left out; per day the stand at the end of the day;
 - **superspeciale unicorns** (`Special` in `game.Unicorns`, from 130 to
   1000 stars): their own section in the stal, with a glow (`Aura`),
