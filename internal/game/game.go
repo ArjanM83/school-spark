@@ -61,6 +61,8 @@ var Modes = map[string]string{
 	"reis":   "Regenboogreis",
 	"jacht":  "Sterrenjacht",
 	"lastig": "Lastige sommen",
+	// A story in chapters; every chapter asks a few sums (see StoryKey).
+	"heks":   "Heksenbos",
 	"toets4": "Toets groep 4",
 	"toets5": "Toets groep 5",
 	// One table at a time, the steps towards a test (see Diploma).
@@ -203,6 +205,26 @@ func DiplomaSums(table int, rnd *rand.Rand) []string {
 	return items
 }
 
+// StoryMode is the mode that tells a story: the round's settings name the
+// story ("story": "sterren"). The stories themselves (text, chapters and
+// drawings) live in the frontend; the server only keeps which ones a
+// player finished.
+const StoryMode = "heks"
+
+// StoryKey reports whether key can name a story: 1 to 40 lower case
+// letters, digits or dashes.
+func StoryKey(key string) bool {
+	if key == "" || len(key) > 40 {
+		return false
+	}
+	for _, c := range key {
+		if !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '-' {
+			return false
+		}
+	}
+	return true
+}
+
 // ToetsStars: 3 for passing, otherwise 2 for two thirds right and 1 for a
 // third right.
 func ToetsStars(passed bool, correct, total int) int {
@@ -247,6 +269,8 @@ func Points(correct bool, ms int64, streak int) int {
 //     2 from 7, 1 from 1.
 //   - lastig (10 tricky sums): 3 stars without mistakes, 2 with at most 2,
 //     otherwise 1.
+//   - heks (a story, 16 correct answers needed, a wrong one comes back
+//     later): as reis.
 func Stars(mode string, correct, mistakes int) int {
 	if correct == 0 {
 		return 0

@@ -37,10 +37,16 @@ func TestPointsAndStars(t *testing.T) {
 		{"reis", 15, 1, 3}, {"reis", 15, 4, 2}, {"reis", 15, 5, 1}, {"reis", 0, 3, 0},
 		{"jacht", 12, 5, 3}, {"jacht", 7, 0, 2}, {"jacht", 1, 0, 1},
 		{"lastig", 10, 0, 3}, {"lastig", 10, 2, 2}, {"lastig", 10, 3, 1},
+		{"heks", 16, 1, 3}, {"heks", 16, 4, 2}, {"heks", 16, 5, 1},
 	}
 	for _, c := range cases {
 		if got := Stars(c.mode, c.correct, c.mistakes); got != c.want {
 			t.Errorf("Stars(%s,%d,%d)=%d want %d", c.mode, c.correct, c.mistakes, got, c.want)
+		}
+	}
+	for key, want := range map[string]bool{"sterren": true, "verhaal-2": true, "": false, "Sterren": false, "a b": false} {
+		if got := StoryKey(key); got != want {
+			t.Errorf("StoryKey(%q)=%v want %v", key, got, want)
 		}
 	}
 }

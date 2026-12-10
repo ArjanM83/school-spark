@@ -14,10 +14,25 @@ Today there is one exercise: **keersommen** (multiplication tables 1 to 10)
 with a unicorn theme:
 
 - choose which tables to practise (remembered per player);
-- three games: **Regenboogreis** (15 right answers to reach the castle; a
+- three short games: **Regenboogreis** (15 right answers to reach the castle; a
   wrong sum comes back once a little later), **Sterrenjacht** (one minute, as
   many as possible) and **Lastige sommen** (10 sums from the player's tricky
   list);
+- the **Heksenbos** (mode `heks`, the wide dark card under the games):
+  stories about a witch, each a round of five chapters. A chapter is a
+  page of the story (a drawing, a few short lines, the task) and then 3
+  or 4 sums of the chosen tables; 16 right answers finish the story, a
+  wrong sum comes back later as in the Regenboogreis, and the stars count
+  as there. The stories (text, with `{naam}` and `{eenhoorn}` for the
+  player and the unicorn), the drawings and the task icons are frontend
+  only (`exercises/tafels/heks/`: `stories.ts`, `Scenes.tsx`, `Story.tsx`,
+  `Heks.tsx`); the round logic is `Play.tsx` with a `story`. The server
+  keeps the story key in the round's settings (`{"story": "sterren"}`,
+  checked by `game.StoryKey`) and reports per story how often it was
+  finished (`Progress.Stories`). A story opens when the one before it was
+  played to the end (`storyOpen`; a parent may play them all; this lock is
+  in the frontend only). Never rename a story key. In a drawing the bottom
+  left corner stays empty: the player's unicorn stands there;
 - points per answer (10, plus a speed bonus, plus a streak bonus), 0 to 3
   stars per finished round, personal records;
 - stars unlock collectible unicorns (the "stal"); the player picks one as
@@ -103,6 +118,7 @@ frontend/src/
   App.tsx               hash routes
   exercises/registry.ts the curriculum: subjects, exercises per groep, default tables
   exercises/tafels/     Setup (tables + game + the road to the tests), Play (a round + result),
+                        heks/ (the stories of the Heksenbos and their drawings),
                         Toets (tests, ExamRound), Diploma (diplomas per table), Kaart, questions
   pages/                Players (start + form), PlayerHome (subjects, exercises),
                         Scoreboard, Stable
@@ -119,7 +135,7 @@ frontend/src/
 3. Add a folder under `frontend/src/exercises/<key>/` with its pages and a
    route in `App.tsx`. Rounds, answers, points, stars, unicorns, the
    scoreboard and mastery work per exercise key without changes; the
-   modes (`reis`, `jacht`, `lastig`) are generic too.
+   modes (`reis`, `jacht`, `lastig`, `heks`) are generic too.
 
 ## Data and API
 

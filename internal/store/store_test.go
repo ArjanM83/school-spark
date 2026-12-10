@@ -260,3 +260,49 @@ func TestToetsAndParent(t *testing.T) {
 		t.Fatalf("prize: %+v", p)
 	}
 }
+
+func TestStories(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "Database", "AM_DB.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	p, _ := st.CreatePlayer(PlayerInput{Name: "Testkind", Groep: 4})
+	for _, bad := range []string{`{"tables":[2]}`, `{"story":""}`, `{"story":"Niet Goed"}`} {
+		if _, err := st.StartRound(p.ID, "tafels", "heks", json.RawMessage(bad)); err == nil {
+			t.Fatalf("story round with settings %s started", bad)
+		}
+	}
+	play := func(story string, wrong int) {
+		r, err := st.StartRound(p.ID, "tafels", "heks", json.RawMessage(`{"tables":[2],"story":"`+story+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < wrong; i++ {
+			st.Answer(r.ID, "4x2", "9", 2000)
+		}
+		for i := 0; i < 16; i++ {
+			st.Answer(r.ID, "3x2", "6", 2000)
+		}
+		if _, err := st.FinishRound(r.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	play("sterren", 3)
+	play("sterren", 0)
+	play("drank", 6)
+	// A round that was stopped halfway does not count.
+	if _, err := st.StartRound(p.ID, "tafels", "heks", json.RawMessage(`{"story":"kooi"}`)); err != nil {
+		t.Fatal(err)
+	}
+	prog, err := st.Progress(p.ID, "tafels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prog.Stories) != 2 || prog.Stories["sterren"].Finished != 2 || prog.Stories["sterren"].BestStars != 3 || prog.Stories["drank"].BestStars != 1 {
+		t.Fatalf("stories: %+v", prog.Stories)
+	}
+	if prog.Best["heks"] == 0 || prog.Stories["sterren"].BestScore != prog.Best["heks"] {
+		t.Fatalf("best: %+v %+v", prog.Best, prog.Stories)
+	}
+}

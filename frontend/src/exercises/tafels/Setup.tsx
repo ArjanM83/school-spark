@@ -1,4 +1,5 @@
-// Keersommen: choose the tables and the game, and below that the road to
+// Keersommen: choose the tables and the game (with the Heksenbos, the
+// stories, as a wide card of its own), and below that the road to
 // the tests: per table a tafeldiploma and a sneldiploma, then the test.
 import { useEffect, useRef, useState } from 'react'
 import { StarCount, TopBar } from '../../components/common'
@@ -8,6 +9,8 @@ import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
 import { defaultTables } from '../registry'
 import { DiplomaStamp, TABLE_COLORS, diplomaRoute, hasDiploma } from './Diploma'
+import { Scene } from './heks/Scenes'
+import { STORIES, heksRoute } from './heks/stories'
 import { trickyList } from './questions'
 
 export function tablesOf(player: Player): number[] {
@@ -42,6 +45,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
   const tricky = progress ? trickyList(tables, progress.tricky) : []
   const best = progress?.best ?? {}
   const none = tables.length === 0
+  const storiesDone = STORIES.filter((s) => progress?.stories?.[s.key]).length
   const start = (mode: string) => {
     if (none) return
     sfx.tap()
@@ -124,6 +128,19 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
           {best.lastig ? <div className="mode-best">Record: {best.lastig}</div> : <div className="mode-best new">Nog niet gespeeld</div>}
         </button>
       </div>
+
+      <button className="hx-banner pop-in" style={{ animationDelay: '0.24s' }} disabled={none} onClick={() => { if (!none) { sfx.spooky(); go(heksRoute(player.id)) } }}>
+        <span className="hx-banner-art"><Scene k="bezem" /></span>
+        <span className="hx-banner-text">
+          <span className="hx-banner-title">Het Heksenbos</span>
+          <span>Een spannend verhaal over heks Grimmelda. Na elk stukje verhaal maak je een paar sommen. Durf jij?</span>
+        </span>
+        <span className="hx-banner-foot">
+          {storiesDone > 0
+            ? <span className="mode-best">{storiesDone} van de {STORIES.length} verhalen uit</span>
+            : <span className="go-chip">Nieuw!</span>}
+        </span>
+      </button>
 
       <h2 className="section-title center">Diploma's en toetsen</h2>
       {toetsen.map((t, ti) => {

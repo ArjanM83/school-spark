@@ -556,6 +556,14 @@ func (s *Store) StartRound(playerID int64, exercise, mode string, settings json.
 			}
 		}
 		settings, _ = json.Marshal(ToetsSettings{Table: in.Table, Sums: game.DiplomaSums(in.Table, rnd), LimitMS: d.LimitMS, MaxMistakes: d.MaxMistakes})
+	case mode == game.StoryMode:
+		var in struct {
+			Story string `json:"story"`
+		}
+		json.Unmarshal(settings, &in)
+		if !game.StoryKey(in.Story) {
+			return Round{}, errors.New("kies een verhaal")
+		}
 	}
 	res, err := s.db.Exec(`INSERT INTO rounds (player_id, subject, exercise, mode, settings, started) VALUES (?, ?, ?, ?, ?, ?)`,
 		playerID, ex.Subject, exercise, mode, string(settings), now())

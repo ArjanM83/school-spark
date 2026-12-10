@@ -66,6 +66,19 @@ export const sfx = {
     notes.forEach((f, i) => tone(f, at[i], i === notes.length - 1 ? 0.6 : 0.16, 'triangle', 0.15))
     ;[2093, 2637, 3136].forEach((f, i) => tone(f, 0.7 + i * 0.07, 0.25, 'sine', 0.05))
   },
+  // Heksenbos: a new page of the story, the witch laughing, a task done.
+  spooky: () => {
+    tone(196, 0, 0.5, 'sine', 0.1, 147)
+    tone(233, 0.18, 0.6, 'sine', 0.07, 175)
+    tone(1865, 0.5, 0.5, 'sine', 0.025, 1568)
+  },
+  cackle: () => {
+    ;[880, 784, 880, 698, 784, 622].forEach((f, i) => tone(f, i * 0.085, 0.09, 'sawtooth', 0.035, f * 0.9))
+  },
+  magic: () => {
+    ;[784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.07, 0.3, 'sine', 0.08))
+    tone(2637, 0.4, 0.5, 'triangle', 0.04)
+  },
   end: () => {
     ;[392, 523.25, 659.25].forEach((f, i) => tone(f, i * 0.1, 0.3, 'triangle', 0.12))
   },

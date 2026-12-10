@@ -23,6 +23,8 @@ const instructions = "Read-only view of AM Basisschool, the practice game for pr
 	"item 'AxT' means A times the table of T, e.g. '3x7' = 3 x 7). Mastery levels per item: nieuw (never asked), " +
 	"lastig (mostly wrong lately), oefenen (some mistakes or slow), goed (right lately), super (right and fast). " +
 	"Modes: reis = Regenboogreis (15 right answers), jacht = Sterrenjacht (one minute), lastig = Lastige sommen (10 tricky items), " +
+	"heks = Heksenbos (a witch story in five chapters with 16 right answers; the round's settings name the story, " +
+	"and get_progress shows per story how often it was finished), " +
 	"diploma = Tafeldiploma of one table (20 sums, no time limit), sneldiploma = the same with a time limit per sum, " +
 	"toets4 and toets5 = the big tests (60 sums). A child may start a test once it has the sneldiploma of every " +
 	"table of that test; get_progress shows the diplomas per table and whether a test is still locked."

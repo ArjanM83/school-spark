@@ -47,7 +47,7 @@ Moved out of `CLAUDE.md` on 2026-12-09.
 | `GET /api/catalog` | unicorns and game modes |
 | `GET/POST /api/players`, `GET/PUT/DELETE /api/players/{id}` | players |
 | `PUT /api/players/{id}/prefs` | player preferences (JSON, e.g. chosen tables) |
-| `GET /api/players/{id}/progress?exercise=tafels` | mastery per item, tricky list, days, best per mode, recent rounds, diplomas per table, per test whether it is still locked |
+| `GET /api/players/{id}/progress?exercise=tafels` | mastery per item, tricky list, days, best per mode, recent rounds, diplomas per table, per test whether it is still locked, per story of the Heksenbos how often it was finished |
 | `POST /api/rounds` | start a round `{player_id, exercise, mode, settings}` |
 | `POST /api/rounds/{id}/answers` | `{item, given, ms}`; the server checks and scores |
 | `POST /api/rounds/{id}/finish` | totals, stars, record, new unicorns |

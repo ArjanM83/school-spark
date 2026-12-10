@@ -2,7 +2,7 @@
 
 Practice games for primary school children, in the browser on the home
 network. The first exercise is multiplication tables (keersommen) with a
-unicorn theme: three games, diplomas per table that open the tafeltoetsen,
+unicorn theme: three games, a witch story in chapters with sums in between (Heksenbos), diplomas per table that open the tafeltoetsen,
 tests with a diploma and a prize, a scoreboard, collectible unicorns, a map
 of which sums are still tricky, and a parent profile with a live view and
 insights. The interface is in Dutch.

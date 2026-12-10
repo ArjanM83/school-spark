@@ -4,6 +4,8 @@
 //          comes back a little later (once).
 //   jacht  Sterrenjacht: one minute, as many as possible.
 //   lastig Lastige sommen: 10 sums from the tricky list.
+//   heks   Heksenbos: a story in chapters; every chapter is a page of the
+//          story and then a few sums. A wrong sum comes back as in reis.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, TopBar, useUnicorn } from '../../components/common'
 import { Unicorn } from '../../components/Unicorn'
@@ -15,29 +17,40 @@ import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
 import { comfort, makePicker, praise, trickyList, type Sum } from './questions'
 import { tablesOf } from './Setup'
+import { ChapterBar, Night, StoryPage } from './heks/Story'
+import { heksRoute, storySums, type Story } from './heks/stories'
 
-const MODE_TITLES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen' }
+const MODE_TITLES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', heks: 'Heksenbos' }
 const REIS_GOAL = 15
 const JACHT_MS = 60_000
 const LASTIG_COUNT = 10
 
 type Feedback = null | { good: true; points: number; word: string } | { good: false; expected: number; word: string }
 type Logged = { s: Sum; given: string; correct: boolean }
+// The story after this one, for the button on the result page.
+type NextStory = { title: string; start: () => void }
+type PlayProps = { player: Player; mode: string; onPlayer: (p: Player) => void; story?: Story; nextStory?: NextStory }
 
-export function TafelsPlay({ player, mode, onPlayer }: { player: Player; mode: string; onPlayer: (p: Player) => void }) {
+export function TafelsPlay({ player, mode, onPlayer, story, nextStory }: PlayProps) {
   const [run, setRun] = useState(0)
   const [progress, setProgress] = useState<Progress | null>(null)
   useEffect(() => {
     api.progress(player.id, 'tafels').then(setProgress).catch(() =>
-      setProgress({ player, exercise: 'tafels', cells: [], tricky: [], answers: 0, correct: 0, days: [], best: {}, recent_rounds: [], levels: {}, toetsen: {}, diplomas: {} }),
+      setProgress({ player, exercise: 'tafels', cells: [], tricky: [], answers: 0, correct: 0, days: [], best: {}, recent_rounds: [], levels: {}, toetsen: {}, diplomas: {}, stories: {} }),
     )
   }, [player.id, run]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!progress) return null
-  return <Round key={run} player={player} mode={mode} progress={progress} onPlayer={onPlayer} again={() => { setProgress(null); setRun(run + 1) }} />
+  return <Round key={run} player={player} mode={mode} story={story} nextStory={nextStory} progress={progress} onPlayer={onPlayer} again={() => { setProgress(null); setRun(run + 1) }} />
 }
 
-function Round({ player, mode, progress, onPlayer, again }: { player: Player; mode: string; progress: Progress; onPlayer: (p: Player) => void; again: () => void }) {
+function Round({ player, mode, progress, onPlayer, again, story, nextStory }: PlayProps & { progress: Progress; again: () => void }) {
   const tables = tablesOf(player)
+  // A story: the number of right answers at which each chapter ends.
+  const bounds = useMemo(() => {
+    let n = 0
+    return (story?.chapters ?? []).map((c) => (n += c.sums))
+  }, [story])
+  const goal = story ? storySums(story) : REIS_GOAL
   const picker = useMemo(() => makePicker(tables, progress.cells), []) // eslint-disable-line react-hooks/exhaustive-deps
   const lastigList = useMemo(() => {
     const list = trickyList(tables, progress.tricky).slice(0, LASTIG_COUNT)
@@ -46,7 +59,9 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
     return out
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [phase, setPhase] = useState<'count' | 'play' | 'done'>('count')
+  const [phase, setPhase] = useState<'count' | 'story' | 'play' | 'done'>(story ? 'story' : 'count')
+  const [chapter, setChapter] = useState(0)
+  const [epilogue, setEpilogue] = useState(!!story) // the ending comes before the result
   const [count, setCount] = useState(3)
   const [roundId, setRoundId] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -71,10 +86,11 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
   const requeue = useRef<{ s: Sum; due: number }[]>([])
   const wrongOnce = useRef(new Set<string>())
   const finished = useRef(false)
+  const pageAt = useRef(Date.now())
 
   // Start the round on the server and count down.
   useEffect(() => {
-    api.startRound({ player_id: player.id, exercise: 'tafels', mode, settings: { tables } })
+    api.startRound({ player_id: player.id, exercise: 'tafels', mode, settings: story ? { tables, story: story.key } : { tables } })
       .then((r) => {
         roundRef.current = r.id
         setRoundId(r.id)
@@ -101,6 +117,7 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
   const finish = useCallback(() => {
     if (finished.current) return
     finished.current = true
+    pageAt.current = Date.now()
     setPhase('done')
     sfx.end()
     pending.current
@@ -147,6 +164,30 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
     if (player.role !== 'ouder') setPresence(player.id, `Speelt ${MODE_TITLES[mode] ?? mode}`, `${s.a} × ${s.t}`, roundRef.current)
   }
 
+  // Heksenbos: a page of the story is shown before the sums of a chapter.
+  function showPage(n: number) {
+    setChapter(n)
+    setPhase('story')
+    setQ(null)
+    setFeedback(null)
+    pageAt.current = Date.now()
+    sfx.spooky()
+    if (player.role !== 'ouder' && story) setPresence(player.id, 'Speelt Heksenbos', `Leest "${story.title}", hoofdstuk ${n + 1}`, roundRef.current)
+  }
+  useEffect(() => {
+    if (story) showPage(0)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Leave a page of the story: on to the sums, or (after the ending) to the result.
+  function turnPage() {
+    if (Date.now() - pageAt.current < 700) return // a late Enter of the last sum
+    sfx.tap()
+    if (phase === 'done') return setEpilogue(false)
+    if (phase !== 'story' || !roundId) return
+    setPhase('play')
+    nextQuestion(asked)
+  }
+
   function submit() {
     if (!q || feedback || phase !== 'play' || answer === '') return
     const ms = Date.now() - qStart.current
@@ -172,12 +213,15 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
         setBanner(`${newStreak} op een rij!`)
         setTimeout(() => setBanner(null), 1400)
       } else sfx.correct()
-      const done = (mode === 'reis' && r >= REIS_GOAL) || (mode === 'lastig' && n >= lastigList.length)
-      setTimeout(() => (done ? finish() : nextQuestion(n)), done ? 700 : 800)
+      const done = ((mode === 'reis' || mode === 'heks') && r >= goal) || (mode === 'lastig' && n >= lastigList.length)
+      const turn = !!story && !done && r >= bounds[chapter] // the chapter is finished
+      if (story && (done || turn)) setTimeout(() => sfx.magic(), 350)
+      setTimeout(() => (done ? finish() : turn ? showPage(chapter + 1) : nextQuestion(n)), done ? (story ? 1300 : 700) : turn ? 1300 : 800)
     } else {
       sfx.wrong()
+      if (story) setTimeout(() => sfx.cackle(), 450)
       setFeedback({ good: false, expected: q.a * q.t, word: comfort() })
-      if (mode === 'reis' && !wrongOnce.current.has(q.item)) {
+      if ((mode === 'reis' || mode === 'heks') && !wrongOnce.current.has(q.item)) {
         wrongOnce.current.add(q.item)
         requeue.current.push({ s: q, due: n + 3 })
       }
@@ -207,6 +251,10 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (stop) return
+      if (story && (phase === 'story' || (phase === 'done' && epilogue))) {
+        if (e.key === 'Enter') turnPage()
+        return
+      }
       if (/^[0-9]$/.test(e.key)) key(e.key)
       else if (e.key === 'Backspace') key('del')
       else if (e.key === 'Enter' || e.key === ' ') {
@@ -218,28 +266,52 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
     return () => window.removeEventListener('keydown', on)
   })
 
-  const back = () => go(`p/${player.id}/rekenen/tafels`)
+  const back = () => go(story ? heksRoute(player.id) : `p/${player.id}/rekenen/tafels`)
 
   if (error && !result) {
     return (
       <div className="page narrow">
+        {story && <Night />}
         <TopBar back={back} title="Oeps" />
         <div className="card empty">Er ging iets mis: {error}. Probeer het nog eens.</div>
       </div>
     )
   }
 
-  if (phase === 'done') {
-    return result ? (
-      <Result player={player} mode={mode} result={result} log={log} again={again} back={back} onPlayer={onPlayer} />
-    ) : (
-      <div className="page narrow"><div className="finish-wait"><Avatar k={player.avatar} size={120} /><div>Even tellen...</div></div></div>
+  if (phase === 'done' && story && epilogue) {
+    return (
+      <div className="page hx-page">
+        <Night />
+        <TopBar title={story.title} />
+        <StoryPage player={player} story={story} chapter={story.chapters.length} onNext={turnPage} />
+      </div>
     )
   }
 
-  const modeTitle = mode === 'reis' ? 'Regenboogreis' : mode === 'jacht' ? 'Sterrenjacht' : 'Lastige sommen'
+  if (phase === 'done') {
+    return result ? (
+      <Result player={player} mode={mode} result={result} log={log} again={again} back={back} onPlayer={onPlayer} story={story} nextStory={nextStory} />
+    ) : (
+      <div className={`page narrow ${story ? 'hx-page' : ''}`}>{story && <Night />}<div className="finish-wait"><Avatar k={player.avatar} size={120} /><div>Even tellen...</div></div></div>
+    )
+  }
+
+  const modeTitle = story ? story.title : MODE_TITLES[mode] ?? mode
+  if (phase === 'story' && story) {
+    return (
+      <div className="page hx-page">
+        <Night />
+        <TopBar back={() => (asked > 0 ? setStop(true) : back())} title={modeTitle}
+          right={<div className="score-box"><StarIcon size={26} /><span className="score-num">{score}</span></div>} />
+        <StoryPage player={player} story={story} chapter={chapter} onNext={turnPage} />
+        {stop && <StopModal back={back} resume={() => setStop(false)} />}
+      </div>
+    )
+  }
+
   return (
-    <div className={`page play mode-${mode}`}>
+    <div className={`page play mode-${mode} ${story ? 'hx-page' : ''}`}>
+      {story && <Night />}
       <TopBar
         back={() => (asked > 0 ? setStop(true) : back())}
         title={modeTitle}
@@ -254,6 +326,7 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
       {mode === 'reis' && <RainbowPath player={player} done={right} goal={REIS_GOAL} />}
       {mode === 'jacht' && <TimerBar left={left} total={JACHT_MS} caught={right} />}
       {mode === 'lastig' && <Hearts log={log} total={lastigList.length} />}
+      {story && <ChapterBar story={story} chapter={chapter} done={right - (chapter > 0 ? bounds[chapter - 1] : 0)} />}
 
       <div className="play-area">
         {phase === 'count' ? (
@@ -297,17 +370,21 @@ function Round({ player, mode, progress, onPlayer, again }: { player: Player; mo
         {banner && <div className="streak-banner">{banner}</div>}
       </div>
 
-      {stop && (
-        <Modal onClose={() => setStop(false)}>
-          <h2>Wil je stoppen?</h2>
-          <p>Je sommen tellen mee voor de tafelkaart, maar sterren krijg je alleen als je het spel afmaakt.</p>
-          <div className="form-actions">
-            <button className="big-btn grey" onClick={back}>Stoppen</button>
-            <button className="big-btn pink" onClick={() => setStop(false)}>Verder spelen</button>
-          </div>
-        </Modal>
-      )}
+      {stop && <StopModal back={back} resume={() => setStop(false)} />}
     </div>
+  )
+}
+
+function StopModal({ back, resume }: { back: () => void; resume: () => void }) {
+  return (
+    <Modal onClose={resume}>
+      <h2>Wil je stoppen?</h2>
+      <p>Je sommen tellen mee voor de tafelkaart, maar sterren krijg je alleen als je het spel afmaakt.</p>
+      <div className="form-actions">
+        <button className="big-btn grey" onClick={back}>Stoppen</button>
+        <button className="big-btn pink" onClick={resume}>Verder spelen</button>
+      </div>
+    </Modal>
   )
 }
 
@@ -380,8 +457,9 @@ function Hearts({ log, total }: { log: Logged[]; total: number }) {
   )
 }
 
-function Result({ player, mode, result, log, again, back, onPlayer }: {
+function Result({ player, mode, result, log, again, back, onPlayer, story, nextStory }: {
   player: Player; mode: string; result: FinishResult; log: Logged[]; again: () => void; back: () => void; onPlayer: (p: Player) => void
+  story?: Story; nextStory?: NextStory
 }) {
   const r = result.round
   const [shown, setShown] = useState(0)
@@ -420,11 +498,11 @@ function Result({ player, mode, result, log, again, back, onPlayer }: {
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && reveal.length === 0) again()
+      if (e.key === 'Enter' && reveal.length === 0) (nextStory ? nextStory.start : again)()
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [reveal, again])
+  }, [reveal, again, nextStory])
 
   const title = r.stars === 3 ? 'Fantastisch!' : r.stars === 2 ? 'Goed gedaan!' : r.stars === 1 ? 'Goed geoefend!' : 'Probeer het nog eens!'
   const wrong = log.filter((l) => !l.correct)
@@ -436,8 +514,9 @@ function Result({ player, mode, result, log, again, back, onPlayer }: {
   const prevNeed = Math.max(0, ...catalog.filter((u) => u.need <= result.total_stars).map((u) => u.need))
 
   return (
-    <div className="page narrow result">
-      <TopBar back={back} title="Klaar!" />
+    <div className={`page narrow result ${story ? 'hx-page' : ''}`}>
+      {story && <Night />}
+      <TopBar back={back} title={story ? `${story.title}: uit!` : 'Klaar!'} />
       <div className="card result-card">
         <div className="result-top">
           <Avatar k={player.avatar} size={120} />
@@ -484,9 +563,20 @@ function Result({ player, mode, result, log, again, back, onPlayer }: {
           </div>
         )}
         <div className="form-actions wrap">
-          <button className="big-btn pink" onClick={again}>Nog een keer!</button>
-          <button className="big-btn purple" onClick={back}>Ander spel</button>
-          <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels/kaart`)}>Tafelkaart</button>
+          {story ? (
+            <>
+              {nextStory && <button className="big-btn pink" onClick={nextStory.start}>Volgend verhaal: {nextStory.title}</button>}
+              <button className={`big-btn ${nextStory ? 'purple' : 'pink'}`} onClick={again}>Nog een keer!</button>
+              <button className="big-btn purple" onClick={back}>Alle verhalen</button>
+              <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels`)}>Ander spel</button>
+            </>
+          ) : (
+            <>
+              <button className="big-btn pink" onClick={again}>Nog een keer!</button>
+              <button className="big-btn purple" onClick={back}>Ander spel</button>
+              <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels/kaart`)}>Tafelkaart</button>
+            </>
+          )}
         </div>
       </div>
       {reveal.length > 0 && (

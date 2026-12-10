@@ -82,7 +82,11 @@ export type Progress = {
   toetsen: Record<string, ToetsStand>
   // per diploma mode ("diploma", "sneldiploma") and per table ("3")
   diplomas: Record<string, Record<string, DiplomaStand>>
+  // per story of the Heksenbos (mode "heks") that the player finished
+  stories: Record<string, StoryStand>
 }
+
+export type StoryStand = { finished: number; best_stars: number; best_score: number }
 
 // locked: a child first earns the sneldiploma of every table of the test (have of need).
 export type ToetsStand = { attempts: number; best_correct: number; best_avg_ms: number; passed_at: string; locked: boolean; have: number; need: number }

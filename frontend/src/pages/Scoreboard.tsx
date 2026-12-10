@@ -10,6 +10,7 @@ const TABS = [
   { key: 'reis', label: 'Regenboogreis' },
   { key: 'jacht', label: 'Sterrenjacht' },
   { key: 'lastig', label: 'Lastige sommen' },
+  { key: 'heks', label: 'Heksenbos' },
   { key: 'toets4', label: 'Toets groep 4' },
   { key: 'toets5', label: 'Toets groep 5' },
 ]

@@ -23,6 +23,39 @@ type Progress struct {
 	Toetsen  map[string]ToetsStand `json:"toetsen"`
 	// Diplomas: per diploma mode and per table ("3") how the player did.
 	Diplomas map[string]map[string]DiplomaStand `json:"diplomas"`
+	// Stories: per story key how often the player finished it.
+	Stories map[string]StoryStand `json:"stories"`
+}
+
+// StoryStand is how a player did on one story of the Heksenbos.
+type StoryStand struct {
+	Finished  int `json:"finished"` // times played to the end
+	BestStars int `json:"best_stars"`
+	BestScore int `json:"best_score"`
+}
+
+// StoryStands returns per story key how a player did. Only stories the
+// player finished at least once are in it.
+func (s *Store) StoryStands(playerID int64, exercise string) (map[string]StoryStand, error) {
+	out := map[string]StoryStand{}
+	rows, err := s.db.Query(`SELECT COALESCE(json_extract(settings, '$.story'), ''), COUNT(*), COALESCE(MAX(stars), 0), COALESCE(MAX(score), 0)
+		FROM rounds WHERE player_id = ? AND exercise = ? AND mode = ? AND finished IS NOT NULL AND correct + mistakes > 0
+		GROUP BY 1`, playerID, exercise, game.StoryMode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		var st StoryStand
+		if err := rows.Scan(&key, &st.Finished, &st.BestStars, &st.BestScore); err != nil {
+			return nil, err
+		}
+		if key != "" {
+			out[key] = st
+		}
+	}
+	return out, rows.Err()
 }
 
 // ToetsStand is how a player did on a test so far.
@@ -74,6 +107,9 @@ func (s *Store) Progress(playerID int64, exercise string) (Progress, error) {
 		}
 	}
 	if out.Diplomas, err = s.DiplomaStands(playerID, exercise); err != nil {
+		return out, err
+	}
+	if out.Stories, err = s.StoryStands(playerID, exercise); err != nil {
 		return out, err
 	}
 	out.Toetsen = map[string]ToetsStand{}
