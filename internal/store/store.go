@@ -545,14 +545,18 @@ func (s *Store) StartRound(playerID int64, exercise, mode string, settings json.
 		if err != nil {
 			return Round{}, err
 		}
-		// The sneldiploma of a table comes after its (untimed) diploma.
-		if i := slices.Index(game.DiplomaKeys, mode); i > 0 && p.Role != RoleParent {
+		if p.Role != RoleParent {
 			stands, err := s.DiplomaStands(playerID, exercise)
 			if err != nil {
 				return Round{}, err
 			}
-			if stands[game.DiplomaKeys[i-1]][strconv.Itoa(in.Table)].PassedAt == "" {
+			// The sneldiploma of a table comes after its (untimed) diploma.
+			if i := slices.Index(game.DiplomaKeys, mode); i > 0 && stands[game.DiplomaKeys[i-1]][strconv.Itoa(in.Table)].PassedAt == "" {
 				return Round{}, fmt.Errorf("haal eerst het tafeldiploma van de tafel van %d", in.Table)
+			}
+			// After a few attempts in a row the child practises first.
+			if left := stands[mode][strconv.Itoa(in.Table)].PractiseLeft; left > 0 {
+				return Round{}, fmt.Errorf("oefen eerst de tafel van %d in een spel (nog %d %s goed)", in.Table, left, map[bool]string{true: "som", false: "sommen"}[left == 1])
 			}
 		}
 		settings, _ = json.Marshal(ToetsSettings{Table: in.Table, Sums: game.DiplomaSums(in.Table, rnd), LimitMS: d.LimitMS, MaxMistakes: d.MaxMistakes})
@@ -675,6 +679,9 @@ type FinishResult struct {
 		Key  string `json:"key"`
 		Need int    `json:"need"`
 	} `json:"next_unicorn"`
+	// PractiseLeft: after this diploma attempt the child first practises
+	// (DiplomaStand.PractiseLeft); 0 when it may try again at once.
+	PractiseLeft int `json:"practise_left"`
 }
 
 // FinishRound closes a round: totals, stars, record and new unicorns.
@@ -731,6 +738,15 @@ func (s *Store) FinishRound(roundID int64) (FinishResult, error) {
 		}
 	}
 	res.Round = r
+	if game.IsDiploma(r.Mode) && r.Passed != nil && !*r.Passed {
+		var ts ToetsSettings
+		json.Unmarshal(r.Settings, &ts)
+		stands, err := s.DiplomaStands(r.PlayerID, r.Exercise)
+		if err != nil {
+			return res, err
+		}
+		res.PractiseLeft = stands[r.Mode][strconv.Itoa(ts.Table)].PractiseLeft
+	}
 	if err := s.db.QueryRow(`SELECT COALESCE(MAX(score), 0) FROM rounds WHERE player_id = ? AND exercise = ? AND mode = ? AND finished IS NOT NULL AND id <> ?`,
 		r.PlayerID, r.Exercise, r.Mode, r.ID).Scan(&res.PrevBest); err != nil {
 		return res, err

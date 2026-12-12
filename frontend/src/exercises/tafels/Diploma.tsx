@@ -5,7 +5,7 @@
 // the test opens (Toets.tsx). The round itself is ExamRound of Toets.tsx.
 import { useEffect, useState } from 'react'
 import { Avatar, Loading, StarIcon, TopBar, formatDate } from '../../components/common'
-import { Bolt, Clock, Lock, Medal } from '../../components/Icons'
+import { Bolt, Clock, Lock, Medal, Rainbow } from '../../components/Icons'
 import { api, secs, type DiplomaKind, type FinishResult, type Player, type Progress, type ToetsInfo } from '../../lib/api'
 import { confetti } from '../../lib/confetti'
 import { go } from '../../lib/router'
@@ -15,6 +15,17 @@ import { ExamFailed, ExamRound, type Exam } from './Toets'
 export const TABLE_COLORS = ['#ff6fae', '#ff9f43', '#ffc93c', '#4fd8a8', '#36c2c2', '#57b8ff', '#7d8bff', '#9b6bff', '#c86bff', '#ff7ac6']
 
 export const diplomaRoute = (playerId: number, table: number, mode: string) => `p/${playerId}/rekenen/tafels/diploma/${table}/${mode}`
+// A Regenboogreis with the sums of one table only; it ends at the diploma of that table.
+export const practiseRoute = (playerId: number, table: number) => `p/${playerId}/rekenen/tafels/spel/reis/${table}`
+
+// After a few attempts in a row the child first practises the table in a
+// game (DiplomaKind.tries); left is the number of right answers still to go.
+function practiseText(kind: DiplomaKind, table: number, left: number): { title: string; text: string } {
+  const sums = `${left} ${left === 1 ? 'som' : 'sommen'}`
+  return left >= kind.practise
+    ? { title: 'Eerst even oefenen!', text: `Je hebt het ${kind.tries} keer geprobeerd. Maak eerst ${sums} van de tafel van ${table} goed in een spel. Dan mag je weer!` }
+    : { title: 'Je bent er bijna!', text: `Nog ${sums} van de tafel van ${table} goed in een spel, dan mag je weer.` }
+}
 
 // passed: does the player have this diploma of this table?
 export function hasDiploma(progress: Progress | null, mode: string, table: number): boolean {
@@ -48,7 +59,8 @@ export function DiplomaPage({ player, table, mode, onPlayer }: { player: Player;
   // The sneldiploma comes after the tafeldiploma of the same table.
   const before = index > 0 ? kinds[index - 1] : null
   const locked = !!before && player.role !== 'ouder' && !hasDiploma(progress, before.key, table)
-  if (playing && !locked) {
+  const mustPractise = player.role !== 'ouder' && (progress.diplomas?.[kind.key]?.[String(table)]?.practise_left ?? 0) > 0
+  if (playing && !locked && !mustPractise) {
     const exam: Exam = {
       mode: kind.key, start: { table }, title: `${kind.title} tafel van ${table}`, count: kind.count,
       limit_ms: kind.limit_ms, max_mistakes: kind.max_mistakes, back,
@@ -57,19 +69,28 @@ export function DiplomaPage({ player, table, mode, onPlayer }: { player: Player;
       setPlaying(false)
       setRun(run + 1)
     }
+    const practise = { label: `Oefen de tafel van ${table}`, go: () => { sfx.tap(); go(practiseRoute(player.id, table)) } }
     return (
       <ExamRound key={run} player={player} exam={exam} onPlayer={onPlayer}>
-        {({ result, log, total }) =>
-          result.round.passed ? (
-            <Passed player={player} table={table} kind={kind} next={kinds[index + 1]} result={result} total={total} back={() => go(back)} />
+        {({ result, log, total }) => {
+          if (result.round.passed) {
+            return <Passed player={player} table={table} kind={kind} next={kinds[index + 1]} result={result} total={total} back={() => go(back)} />
+          }
+          // After this attempt the child may first have to practise.
+          const left = player.role === 'ouder' ? 0 : result.practise_left ?? 0
+          return left > 0 ? (
+            <ExamFailed player={player} result={result} log={log} total={total} again={() => setRun(run + 1)} intro={intro} back={() => go(back)}
+              practise={practise} closed={practiseText(kind, table, left)} />
           ) : (
             <ExamFailed player={player} result={result} log={log} total={total} again={() => setRun(run + 1)} intro={intro} back={() => go(back)} />
           )
-        }
+        }}
       </ExamRound>
     )
   }
   const stand = progress.diplomas?.[kind.key]?.[String(table)]
+  const practiseLeft = locked || player.role === 'ouder' || stand?.passed_at ? 0 : stand?.practise_left ?? 0
+  const closed = practiseLeft > 0 ? practiseText(kind, table, practiseLeft) : null
   const hearts = kind.max_mistakes + 1
   const timed = kind.limit_ms > 0
   return (
@@ -127,6 +148,20 @@ export function DiplomaPage({ player, table, mode, onPlayer }: { player: Player;
             </div>
             <div className="form-actions wrap">
               <button className="big-btn pink" onClick={() => { sfx.tap(); go(diplomaRoute(player.id, table, before.key)) }}>Naar het {before.title.toLowerCase()}</button>
+            </div>
+          </>
+        ) : closed ? (
+          <>
+            <div className="lock-box">
+              <Rainbow size={44} />
+              <div>
+                <b>{closed.title}</b>
+                <div>{closed.text}</div>
+              </div>
+            </div>
+            <div className="form-actions wrap">
+              <button className="big-btn pink" onClick={() => { sfx.tap(); go(practiseRoute(player.id, table)) }}>Oefen de tafel van {table}</button>
+              <button className="big-btn grey" onClick={() => go(back)}>Ander spel</button>
             </div>
           </>
         ) : (

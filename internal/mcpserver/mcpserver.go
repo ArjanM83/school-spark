@@ -26,7 +26,8 @@ const instructions = "Read-only view of AM Basisschool, the practice game for pr
 	"heks = Heksenbos (a witch story in five chapters with 16 right answers; the round's settings name the story, " +
 	"and get_progress shows per story how often it was finished), " +
 	"diploma = Tafeldiploma of one table (20 sums, no time limit), sneldiploma = the same with a time limit per sum, " +
-	"toets4 and toets5 = the big tests (60 sums). A child may start a test once it has the sneldiploma of every " +
+	"toets4 and toets5 = the big tests (60 sums). After two failed sneldiploma attempts in a row a child first practises " +
+	"that table in a game (practise_left right answers to go). A child may start a test once it has the sneldiploma of every " +
 	"table of that test; get_progress shows the diplomas per table and whether a test is still locked."
 
 func result(v any) (*mcp.CallToolResult, any, error) {

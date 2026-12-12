@@ -306,3 +306,124 @@ func TestStories(t *testing.T) {
 		t.Fatalf("best: %+v %+v", prog.Best, prog.Stories)
 	}
 }
+
+// After two sneldiploma attempts in a row that were not passed, a child
+// first practises the table in a game.
+func TestPractiseFirst(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "Database", "AM_DB.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	kid, _ := st.CreatePlayer(PlayerInput{Name: "Testkind", Groep: 4})
+	par, _ := st.CreatePlayer(PlayerInput{Name: "Ouder", Role: RoleParent, Pin: "4321"})
+	// attempt plays a diploma with the first sums wrong; with stop it is left unfinished.
+	attempt := func(p Player, mode string, table, wrong int, stop bool) (FinishResult, error) {
+		r, err := st.StartRound(p.ID, "tafels", mode, json.RawMessage(fmt.Sprintf(`{"table":%d}`, table)))
+		if err != nil {
+			return FinishResult{}, err
+		}
+		var ts ToetsSettings
+		json.Unmarshal(r.Settings, &ts)
+		for i, it := range ts.Sums {
+			var a, b int
+			fmt.Sscanf(it, "%dx%d", &a, &b)
+			given := fmt.Sprint(a * b)
+			if i < wrong {
+				given = "0"
+			}
+			if _, err := st.Answer(r.ID, it, given, 1000); err != nil {
+				t.Fatal(err)
+			}
+			if stop && i+1 >= wrong {
+				return FinishResult{}, nil
+			}
+		}
+		return st.FinishRound(r.ID)
+	}
+	// practise gives n right answers to sums of a table in a Regenboogreis.
+	practise := func(table, n int) {
+		r, err := st.StartRound(kid.ID, "tafels", "reis", json.RawMessage(fmt.Sprintf(`{"tables":[%d]}`, table)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < n; i++ {
+			a := i%10 + 1
+			if _, err := st.Answer(r.ID, fmt.Sprintf("%dx%d", a, table), fmt.Sprint(a*table), 2000); err != nil {
+				t.Fatal(err)
+			}
+		}
+		st.Answer(r.ID, fmt.Sprintf("3x%d", table), "0", 2000) // a wrong answer does not count
+		st.FinishRound(r.ID)
+	}
+	left := func(table int) int {
+		pr, err := st.Progress(kid.ID, "tafels")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pr.Diplomas["sneldiploma"][fmt.Sprint(table)].PractiseLeft
+	}
+	for _, tb := range []int{6, 7} {
+		if res, err := attempt(kid, "diploma", tb, 0, false); err != nil || !*res.Round.Passed {
+			t.Fatalf("diploma %d: %+v %v", tb, res.Round, err)
+		}
+	}
+	// The untimed diploma has no such rule.
+	attempt(kid, "diploma", 8, 3, false)
+	attempt(kid, "diploma", 8, 3, false)
+	if _, err := attempt(kid, "diploma", 8, 0, false); err != nil {
+		t.Fatalf("third diploma attempt: %v", err)
+	}
+
+	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || *res.Round.Passed || res.PractiseLeft != 0 || left(6) != 0 {
+		t.Fatalf("first failed attempt: %+v %v", res, err)
+	}
+	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || res.PractiseLeft != 10 || left(6) != 10 {
+		t.Fatalf("second failed attempt: %+v %v", res, err)
+	}
+	if _, err := attempt(kid, "sneldiploma", 6, 0, false); err == nil {
+		t.Fatal("third attempt without practice")
+	}
+	// Another table is still open, and so is the same table for a parent.
+	if res, err := attempt(kid, "sneldiploma", 7, 0, false); err != nil || !*res.Round.Passed {
+		t.Fatalf("other table: %+v %v", res.Round, err)
+	}
+	attempt(par, "sneldiploma", 6, 3, false)
+	attempt(par, "sneldiploma", 6, 3, false)
+	if _, err := attempt(par, "sneldiploma", 6, 3, false); err != nil {
+		t.Fatalf("parent: %v", err)
+	}
+	// Practice of another table does not count; nine right answers are not enough.
+	practise(7, 12)
+	practise(6, 9)
+	if left(6) != 1 {
+		t.Fatalf("after nine sums: %d left", left(6))
+	}
+	practise(6, 1)
+	if left(6) != 0 {
+		t.Fatalf("after ten sums: %d left", left(6))
+	}
+	// Two new attempts; a stopped attempt with a wrong answer is one of them.
+	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || res.PractiseLeft != 0 {
+		t.Fatalf("attempt after practice: %+v %v", res, err)
+	}
+	if _, err := attempt(kid, "sneldiploma", 6, 1, true); err != nil || left(6) != 10 {
+		t.Fatalf("stopped attempt: %v, %d left", err, left(6))
+	}
+	// Practice after one failed attempt starts the count again.
+	practise(6, 10)
+	attempt(kid, "sneldiploma", 6, 3, false)
+	practise(6, 10)
+	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || res.PractiseLeft != 0 {
+		t.Fatalf("attempt with practice in between: %+v %v", res, err)
+	}
+	// With the diploma there is nothing left to practise for.
+	if res, err := attempt(kid, "sneldiploma", 6, 0, false); err != nil || !*res.Round.Passed {
+		t.Fatalf("passing: %+v %v", res.Round, err)
+	}
+	attempt(kid, "sneldiploma", 6, 3, false)
+	attempt(kid, "sneldiploma", 6, 3, false)
+	if left(6) != 0 {
+		t.Fatalf("practice asked for a diploma the child has: %d", left(6))
+	}
+}

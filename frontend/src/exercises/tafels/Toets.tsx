@@ -11,7 +11,7 @@
 // limit there is no clock and the answer is given with the OK key.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar, Loading, Modal, NumPad, StarIcon, TopBar, formatDate } from '../../components/common'
-import { Clock, Gift, Lock } from '../../components/Icons'
+import { Clock, Gift, Lock, Rainbow } from '../../components/Icons'
 import { api, secs, type FinishResult, type Player, type Progress, type ToetsInfo, type ToetsSettings } from '../../lib/api'
 import { confetti } from '../../lib/confetti'
 import { setPresence } from '../../lib/presence'
@@ -364,7 +364,7 @@ export function ExamRound({ player, exam, onPlayer, children }: {
       {stop && (
         <Modal onClose={() => setStop(false)}>
           <h2>Wil je stoppen?</h2>
-          <p>Dan telt deze poging niet. Je kunt het altijd opnieuw doen.</p>
+          <p>Dan is deze poging voorbij. Je kunt het later opnieuw doen.</p>
           <div className="form-actions">
             <button className="big-btn grey" onClick={back}>Stoppen</button>
             <button className="big-btn pink" onClick={() => setStop(false)}>Verder</button>
@@ -434,9 +434,12 @@ function ToetsResult({ player, toets, result, log, total, again, intro, back }: 
 }
 
 // ExamFailed is the result page of a test or diploma that was not passed.
-export function ExamFailed({ player, result, log, total, again, intro, back, practise }: {
+// With closed the player first has to practise: the text says so, and
+// "Nog een keer!" makes room for the practise button.
+export function ExamFailed({ player, result, log, total, again, intro, back, practise, closed }: {
   player: Player; result: FinishResult; log: Logged[]; total: number; again: () => void; intro: () => void; back: () => void
   practise?: { label: string; go: () => void }
+  closed?: { title: string; text: string }
 }) {
   const r = result.round
   const wrong = log.filter((l) => !l.correct)
@@ -472,9 +475,18 @@ export function ExamFailed({ player, result, log, total, again, intro, back, pra
             </div>
           </div>
         )}
+        {closed && (
+          <div className="lock-box">
+            <Rainbow size={44} />
+            <div>
+              <b>{closed.title}</b>
+              <div>{closed.text}</div>
+            </div>
+          </div>
+        )}
         <div className="form-actions wrap">
-          <button className="big-btn pink" onClick={again}>Nog een keer!</button>
-          <button className="big-btn purple" onClick={practise ? practise.go : back}>{practise ? practise.label : 'Eerst oefenen'}</button>
+          {!closed && <button className="big-btn pink" onClick={again}>Nog een keer!</button>}
+          <button className={`big-btn ${closed ? 'pink' : 'purple'}`} onClick={practise ? practise.go : back}>{practise ? practise.label : 'Eerst oefenen'}</button>
           <button className="big-btn grey" onClick={intro}>Uitleg</button>
         </div>
       </div>

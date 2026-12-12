@@ -63,10 +63,21 @@ with a unicorn theme:
 - **diplomas per table** (`diploma`, `sneldiploma`), the steps towards a
   test: 20 sums of one table (every sum twice, made by the server). The
   `diploma` has no time limit (the answer is given with OK) and allows 1
-  mistake; the `sneldiploma` comes after it, with 6 s per sum and 2
+  mistake; the `sneldiploma` comes after it, with 4 s per sum and 2
   mistakes allowed (defaults; the parent changes them, limit 0 means no
   clock). A round is one mode with the table in its settings
   (`{"table": 3}`), so results per table are read with `json_extract`.
+  **After two sneldiploma attempts in a row that were not passed, a child
+  first practises** (`game.Diploma.Tries` and `Practise`,
+  `store.practiseLeft`, checked in `store.StartRound`): the sneldiploma of
+  that table stays closed until the child gave 10 right answers to sums
+  of that table in the games; then it has two attempts again. A stopped
+  attempt counts once it has a wrong answer. The stand and the result of
+  a failed attempt say how many are left (`practise_left`); the page
+  offers a Regenboogreis with that table only
+  (`.../spel/reis/<table>`, `practiseRoute`), but a story of the Heksenbos
+  with that table counts just as well. Without this a child could try
+  again and again while copying the answers shown after each mistake.
   **A child may start a test only with the sneldiploma of every table of
   that test** (`game.Toets.Need`, checked in `store.StartRound`; until
   then the game shows the test with a lock and "2 van de 6

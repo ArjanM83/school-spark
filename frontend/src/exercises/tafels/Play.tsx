@@ -17,6 +17,7 @@ import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
 import { comfort, makePicker, praise, trickyList, type Sum } from './questions'
 import { tablesOf } from './Setup'
+import { diplomaRoute, hasDiploma } from './Diploma'
 import { ChapterBar, Night, StoryPage } from './heks/Story'
 import { heksRoute, storySums, type Story } from './heks/stories'
 
@@ -29,9 +30,10 @@ type Feedback = null | { good: true; points: number; word: string } | { good: fa
 type Logged = { s: Sum; given: string; correct: boolean }
 // The story after this one, for the button on the result page.
 type NextStory = { title: string; start: () => void }
-type PlayProps = { player: Player; mode: string; onPlayer: (p: Player) => void; story?: Story; nextStory?: NextStory }
+// table: a round with the sums of this table only, to practise for its diploma.
+type PlayProps = { player: Player; mode: string; onPlayer: (p: Player) => void; story?: Story; nextStory?: NextStory; table?: number }
 
-export function TafelsPlay({ player, mode, onPlayer, story, nextStory }: PlayProps) {
+export function TafelsPlay({ player, mode, onPlayer, story, nextStory, table }: PlayProps) {
   // A round starts with the progress of that moment. "Nog een keer" asks
   // for it again and keeps the result in view until it is there.
   const [run, setRun] = useState(0)
@@ -43,11 +45,13 @@ export function TafelsPlay({ player, mode, onPlayer, story, nextStory }: PlayPro
   }, [player.id, run]) // eslint-disable-line react-hooks/exhaustive-deps
   useWaiting(!round)
   if (!round) return null
-  return <Round key={round.run} player={player} mode={mode} story={story} nextStory={nextStory} progress={round.progress} onPlayer={onPlayer} again={() => setRun(run + 1)} />
+  return <Round key={round.run} player={player} mode={mode} story={story} nextStory={nextStory} table={table} progress={round.progress} onPlayer={onPlayer} again={() => setRun(run + 1)} />
 }
 
-function Round({ player, mode, progress, onPlayer, again, story, nextStory }: PlayProps & { progress: Progress; again: () => void }) {
-  const tables = tablesOf(player)
+function Round({ player, mode, progress, onPlayer, again, story, nextStory, table }: PlayProps & { progress: Progress; again: () => void }) {
+  const tables = table ? [table] : tablesOf(player)
+  // Practice for a diploma ends at that diploma: the first one of the table the player does not have yet.
+  const diploma = table ? { table, mode: hasDiploma(progress, 'diploma', table) ? 'sneldiploma' : 'diploma' } : undefined
   // A story: the number of right answers at which each chapter ends.
   const bounds = useMemo(() => {
     let n = 0
@@ -293,13 +297,13 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory }: Pl
 
   if (phase === 'done') {
     return result ? (
-      <Result player={player} mode={mode} result={result} log={log} again={again} back={back} onPlayer={onPlayer} story={story} nextStory={nextStory} />
+      <Result player={player} mode={mode} result={result} log={log} again={again} back={back} onPlayer={onPlayer} story={story} nextStory={nextStory} diploma={diploma} />
     ) : (
       <div className={`page narrow ${story ? 'hx-page' : ''}`}>{story && <Night />}<div className="finish-wait"><Avatar k={player.avatar} size={120} /><div>Even tellen...</div></div></div>
     )
   }
 
-  const modeTitle = story ? story.title : MODE_TITLES[mode] ?? mode
+  const modeTitle = story ? story.title : `${MODE_TITLES[mode] ?? mode}${table ? `: tafel van ${table}` : ''}`
   if (phase === 'story' && story) {
     return (
       <div className="page hx-page">
@@ -460,9 +464,9 @@ function Hearts({ log, total }: { log: Logged[]; total: number }) {
   )
 }
 
-function Result({ player, mode, result, log, again, back, onPlayer, story, nextStory }: {
+function Result({ player, mode, result, log, again, back, onPlayer, story, nextStory, diploma }: {
   player: Player; mode: string; result: FinishResult; log: Logged[]; again: () => void; back: () => void; onPlayer: (p: Player) => void
-  story?: Story; nextStory?: NextStory
+  story?: Story; nextStory?: NextStory; diploma?: { table: number; mode: string }
 }) {
   const r = result.round
   const [shown, setShown] = useState(0)
@@ -572,6 +576,12 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
               <button className={`big-btn ${nextStory ? 'purple' : 'pink'}`} onClick={again}>Nog een keer!</button>
               <button className="big-btn purple" onClick={back}>Alle verhalen</button>
               <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels`)}>Ander spel</button>
+            </>
+          ) : diploma ? (
+            <>
+              <button className="big-btn pink" onClick={() => go(diplomaRoute(player.id, diploma.table, diploma.mode))}>Naar het {diploma.mode === 'sneldiploma' ? 'sneldiploma' : 'tafeldiploma'}</button>
+              <button className="big-btn purple" onClick={again}>Nog een keer!</button>
+              <button className="big-btn grey" onClick={back}>Ander spel</button>
             </>
           ) : (
             <>

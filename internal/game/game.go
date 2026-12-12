@@ -155,12 +155,19 @@ func (t Toets) Need() []int {
 // knows them fairly fast). A child may start a Toets once it has the
 // sneldiploma of every table of that test. LimitMS (0: no limit) and
 // MaxMistakes are defaults; the parent can change them.
+//
+// Tries and Practise keep a child from trying over and over: after Tries
+// attempts in a row that were not passed, the diploma of that table stays
+// closed until the child has given Practise right answers to sums of that
+// table in the games (Tries 0: no such rule).
 type Diploma struct {
 	Key         string `json:"key"`
 	Title       string `json:"title"`
 	Count       int    `json:"count"` // number of sums
 	LimitMS     int    `json:"limit_ms"`
 	MaxMistakes int    `json:"max_mistakes"`
+	Tries       int    `json:"tries"`
+	Practise    int    `json:"practise"`
 }
 
 // diplomaRepeat is how often every sum of the table comes by in a diploma.
@@ -169,7 +176,7 @@ const diplomaRepeat = 2
 // Diplomas are the two diplomas of a table, by mode key.
 var Diplomas = map[string]Diploma{
 	"diploma":     {Key: "diploma", Title: "Tafeldiploma", Count: 10 * diplomaRepeat, LimitMS: 0, MaxMistakes: 1},
-	"sneldiploma": {Key: "sneldiploma", Title: "Sneldiploma", Count: 10 * diplomaRepeat, LimitMS: 6000, MaxMistakes: 2},
+	"sneldiploma": {Key: "sneldiploma", Title: "Sneldiploma", Count: 10 * diplomaRepeat, LimitMS: 4000, MaxMistakes: 2, Tries: 2, Practise: 10},
 }
 
 // DiplomaKeys is the order in which the diplomas of a table are earned.
@@ -186,6 +193,19 @@ func IsDiploma(mode string) bool { _, ok := Diplomas[mode]; return ok }
 // IsTest reports whether a round of this mode has a fixed list of sums and
 // is passed or not: a Toets or a Diploma.
 func IsTest(mode string) bool { return IsToets(mode) || IsDiploma(mode) }
+
+// TestModes returns the keys of every Toets and Diploma, sorted. The other
+// modes are the games, where a child practises.
+func TestModes() []string {
+	var out []string
+	for k := range Modes {
+		if IsTest(k) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 // DiplomaSums returns the sums of a diploma: every sum A x table with A
 // 1..10, diplomaRepeat times, shuffled per pass so that the same sum never

@@ -632,6 +632,12 @@ function ToetsSettingsCard() {
             Een kind mag een toets pas doen met het sneldiploma van elke tafel van die toets. Per tafel haalt het eerst het
             tafeldiploma en daarna het sneldiploma. Elk diploma is {kinds[0]?.count ?? 20} sommen: elke som van de tafel twee keer.
             Een ouderprofiel kan alles meteen doen.
+            {kinds.filter((k) => k.tries > 0).map((k) => (
+              <span key={k.key}>
+                {' '}Lukt het {k.title.toLowerCase()} van een tafel {k.tries} keer achter elkaar niet, dan oefent het kind eerst: {k.practise} sommen
+                van die tafel goed in een spel, daarna mag het weer {k.tries} keer.
+              </span>
+            ))}
           </div>
           <div className="two-col">
             {kinds.map((k) => <DiplomaEditor key={k.key} k={k} saved={reload} />)}

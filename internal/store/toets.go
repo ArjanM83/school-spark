@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/ArjanM83/am-basisschool/internal/game"
 )
@@ -113,10 +114,15 @@ type DiplomaStand struct {
 	Attempts    int    `json:"attempts"`
 	BestCorrect int    `json:"best_correct"`
 	PassedAt    string `json:"passed_at"` // first time passed, "" if never
+	// PractiseLeft: the child first has to practise (game.Diploma.Tries):
+	// this many right answers to sums of the table in a game are still
+	// needed before the next attempt. 0: the diploma is open.
+	PractiseLeft int `json:"practise_left"`
 }
 
 // DiplomaStands returns per diploma mode and per table (as text, "3") how
-// a player did. Only tables with at least one finished attempt are in it.
+// a player did. Only tables with at least one finished attempt, or with
+// practice to do first, are in it.
 func (s *Store) DiplomaStands(playerID int64, exercise string) (map[string]map[string]DiplomaStand, error) {
 	out := map[string]map[string]DiplomaStand{}
 	for _, k := range game.DiplomaKeys {
@@ -129,19 +135,107 @@ func (s *Store) DiplomaStands(playerID int64, exercise string) (map[string]map[s
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	for rows.Next() {
 		var mode string
 		var table int
 		var d DiplomaStand
 		if err := rows.Scan(&mode, &table, &d.Attempts, &d.BestCorrect, &d.PassedAt); err != nil {
+			rows.Close()
 			return nil, err
 		}
 		if out[mode] != nil {
 			out[mode][strconv.Itoa(table)] = d
 		}
 	}
-	return out, rows.Err()
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	// Practice first: not for a parent, and not for a diploma the player has.
+	var role string
+	if err := s.db.QueryRow(`SELECT role FROM players WHERE id = ?`, playerID).Scan(&role); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	if role == RoleParent {
+		return out, nil
+	}
+	for _, k := range game.DiplomaKeys {
+		d := game.Diplomas[k]
+		if d.Tries <= 0 {
+			continue
+		}
+		for table := 1; table <= 10; table++ {
+			st := out[k][strconv.Itoa(table)]
+			if st.PassedAt != "" {
+				continue
+			}
+			left, err := s.practiseLeft(playerID, exercise, d, table)
+			if err != nil {
+				return nil, err
+			}
+			if left > 0 {
+				st.PractiseLeft = left
+				out[k][strconv.Itoa(table)] = st
+			}
+		}
+	}
+	return out, nil
+}
+
+// practiseLeft tells how many right answers to sums of a table a player
+// still needs in the games before the next attempt at a diploma of that
+// table: 0 unless the last d.Tries attempts were all not passed with fewer
+// than d.Practise such answers between them and since the last one. An
+// attempt that was stopped counts once it has a wrong answer, so stopping
+// before the last heart is lost does not help.
+func (s *Store) practiseLeft(playerID int64, exercise string, d game.Diploma, table int) (int, error) {
+	rows, err := s.db.Query(`SELECT r.id FROM rounds r
+		WHERE r.player_id = ? AND r.exercise = ? AND r.mode = ? AND CAST(json_extract(r.settings, '$.table') AS INTEGER) = ?
+			AND COALESCE(r.passed, 0) = 0 AND EXISTS (SELECT 1 FROM answers a WHERE a.round_id = r.id AND a.correct = 0)
+		ORDER BY r.id DESC LIMIT ?`, playerID, exercise, d.Key, table, d.Tries)
+	if err != nil {
+		return 0, err
+	}
+	var failed []int64 // newest first
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		failed = append(failed, id)
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	if len(failed) < d.Tries {
+		return 0, nil
+	}
+	// practised counts the right answers to sums of the table in the games
+	// of rounds started after round lo and before round hi (0: until now).
+	tests := game.TestModes()
+	practised := func(lo, hi int64) (int, error) {
+		q := `SELECT COUNT(*) FROM answers a JOIN rounds r ON r.id = a.round_id
+			WHERE a.player_id = ? AND a.exercise = ? AND a.correct = 1 AND a.item LIKE ? AND r.id > ? AND (? = 0 OR r.id < ?)
+				AND r.mode NOT IN (?` + strings.Repeat(", ?", len(tests)-1) + `)`
+		args := []any{playerID, exercise, "%x" + strconv.Itoa(table), lo, hi, hi}
+		for _, m := range tests {
+			args = append(args, m)
+		}
+		var n int
+		err := s.db.QueryRow(q, args...).Scan(&n)
+		return n, err
+	}
+	since, err := practised(failed[0], 0)
+	if err != nil || since >= d.Practise {
+		return 0, err
+	}
+	for i := 1; i < len(failed); i++ {
+		between, err := practised(failed[i], failed[i-1])
+		if err != nil || between >= d.Practise {
+			return 0, err
+		}
+	}
+	return d.Practise - since, nil
 }
 
 // toetsLock tells whether a test is still closed for a player, and how many

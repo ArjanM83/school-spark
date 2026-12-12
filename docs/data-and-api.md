@@ -47,10 +47,10 @@ Moved out of `CLAUDE.md` on 2026-12-09.
 | `GET /api/catalog` | unicorns and game modes |
 | `GET/POST /api/players`, `GET/PUT/DELETE /api/players/{id}` | players |
 | `PUT /api/players/{id}/prefs` | player preferences (JSON, e.g. chosen tables) |
-| `GET /api/players/{id}/progress?exercise=tafels` | mastery per item, tricky list, days, best per mode, recent rounds, diplomas per table, per test whether it is still locked, per story of the Heksenbos how often it was finished |
+| `GET /api/players/{id}/progress?exercise=tafels` | mastery per item, tricky list, days, best per mode, recent rounds, diplomas per table (with `practise_left`: right answers to sums of that table still needed in a game before the next sneldiploma attempt), per test whether it is still locked, per story of the Heksenbos how often it was finished |
 | `POST /api/rounds` | start a round `{player_id, exercise, mode, settings}` |
 | `POST /api/rounds/{id}/answers` | `{item, given, ms}`; the server checks and scores |
-| `POST /api/rounds/{id}/finish` | totals, stars, record, new unicorns |
+| `POST /api/rounds/{id}/finish` | totals, stars, record, new unicorns; after a failed diploma `practise_left` |
 | `GET /api/scoreboard?exercise=tafels` | top 10 per mode, totals per player (children only) |
 | `POST /api/players/{id}/unlock` | `{pin}` → `{token}`; the GUI sends it as `X-Token` and keeps it in sessionStorage (kept on a reload, gone when the tab closes); after a server restart or 12 hours the server answers 403 `pincode nodig` and the GUI asks the pin again |
 | `PUT /api/players/{id}/presence` | `{view, detail, round_id}`: where a child is, for the live view (memory only) |

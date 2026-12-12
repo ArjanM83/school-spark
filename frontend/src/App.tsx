@@ -9,6 +9,7 @@
 //   #/p/<id>/<subject>                   exercises of a subject
 //   #/p/<id>/rekenen/tafels              keersommen: tables and game
 //   #/p/<id>/rekenen/tafels/spel/<mode>  a round
+//   #/p/<id>/rekenen/tafels/spel/reis/<table>  a round with one table only (practice for a diploma)
 //   #/p/<id>/rekenen/tafels/spel/heks[/<story>]  Heksenbos: the stories, or one story
 //   #/p/<id>/rekenen/tafels/toets/<key>  a times-tables test
 //   #/p/<id>/rekenen/tafels/diploma/<table>/<mode>  a diploma of one table
@@ -207,7 +208,7 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
   if (c === 'ouder' && player.role === 'ouder') return <Ouder player={player} />
   if (c === 'rekenen' && d === 'tafels') {
     if (e === 'spel' && f === 'heks') return <HeksPage player={player} storyKey={g} onPlayer={setPlayer} />
-    if (e === 'spel' && f) return <TafelsPlay player={player} mode={f} onPlayer={setPlayer} />
+    if (e === 'spel' && f) return <TafelsPlay player={player} mode={f} onPlayer={setPlayer} table={Number(g) >= 1 && Number(g) <= 10 ? Number(g) : undefined} />
     if (e === 'toets' && f) return <ToetsPage player={player} toetsKey={f} onPlayer={setPlayer} />
     if (e === 'diploma' && f && g) return <DiplomaPage key={`${f}/${g}`} player={player} table={Number(f)} mode={g} onPlayer={setPlayer} />
     if (e === 'kaart') return <TafelKaart player={player} />

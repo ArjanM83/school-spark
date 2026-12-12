@@ -91,10 +91,14 @@ export type StoryStand = { finished: number; best_stars: number; best_score: num
 // locked: a child first earns the sneldiploma of every table of the test (have of need).
 export type ToetsStand = { attempts: number; best_correct: number; best_avg_ms: number; passed_at: string; locked: boolean; have: number; need: number }
 
-export type DiplomaStand = { attempts: number; best_correct: number; passed_at: string }
+// practise_left: after a few attempts in a row the child first practises: this many right
+// answers to sums of the table in a game before the next attempt (0: open).
+export type DiplomaStand = { attempts: number; best_correct: number; passed_at: string; practise_left?: number }
 
 // A diploma of one table: "diploma" (no time limit: limit_ms 0) and "sneldiploma".
-export type DiplomaKind = { key: string; title: string; count: number; limit_ms: number; max_mistakes: number }
+// tries, practise: after tries attempts in a row that were not passed, practise right answers
+// to sums of the table in a game open the diploma again (tries 0: no such rule).
+export type DiplomaKind = { key: string; title: string; count: number; limit_ms: number; max_mistakes: number; tries: number; practise: number }
 export type DiplomaInfo = { kinds: DiplomaKind[]; path: number[] }
 
 export type AnswerResult = { correct: boolean; expected: string; points: number; streak: number; score: number }
@@ -106,6 +110,8 @@ export type FinishResult = {
   total_stars: number
   new_unicorns: string[]
   next_unicorn: { key: string; need: number } | null
+  // a diploma that was not passed: practise first (DiplomaStand.practise_left)
+  practise_left?: number
 }
 
 export type PlayerTotals = Player & { answers: number; correct: number; days: number }
