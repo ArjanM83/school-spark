@@ -57,7 +57,7 @@ Moved out of `CLAUDE.md` on 2026-12-09.
 | `GET /api/toetsen`, `GET /api/toetsen/{key}/prize` | tests with settings, prize and the tables whose sneldiploma opens them (`need`); the prize photo |
 | `GET /api/diplomas` | the two diplomas with their settings, and the order of the tables |
 | `GET /api/ouder/live`, `GET /api/ouder/players/{id}/insights` | parent token: live view, insights |
-| `PUT /api/ouder/toetsen/{key}`, `PUT/DELETE /api/ouder/toetsen/{key}/prize` | parent token: limit and mistakes of a test or a diploma (key `diploma`, `sneldiploma`); prize (multipart `title`, `image`) |
+| `PUT /api/ouder/toetsen/{key}`, `PUT/DELETE /api/ouder/toetsen/{key}/prize` | parent token: the mistakes allowed of a test or a diploma (`{max_mistakes}`, key `diploma`, `sneldiploma`; the time per sum is fixed); prize (multipart `title`, `image`) |
 
 A player with a pin can only be changed, and only start rounds, with its
 own token. The pin is stored salted and hashed; it keeps children out, it

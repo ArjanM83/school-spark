@@ -55,17 +55,18 @@ with a unicorn theme:
   oefenen, goed, super), and the list of tricky sums;
 - **tafeltoetsen** (`toets4`, `toets5`, the last game cards of keersommen): a
   fixed shuffled list of 60 sums made by the server, a time limit per sum
-  and a number of mistakes allowed (defaults 2.5 s and 0, changed by the
-  parent). The answer is judged as soon as it has enough digits; a sum
+  (2.5 s) and a number of mistakes allowed (default 0). **The time per
+  sum of a test or a diploma is fixed in the code** (`game.Toetsen`,
+  `game.Diplomas`) and is not a setting; the parent sets the mistakes
+  allowed only. The answer is judged as soon as it has enough digits; a sum
   after the limit is wrong (the server checks this too). Passing gives 3
   stars, a diploma and the prize the parent set (title and photo, stored in
   the database);
 - **diplomas per table** (`diploma`, `sneldiploma`), the steps towards a
   test: 20 sums of one table (every sum twice, made by the server). The
   `diploma` has no time limit (the answer is given with OK) and allows 1
-  mistake; the `sneldiploma` comes after it, with 4 s per sum and 2
-  mistakes allowed (defaults; the parent changes them, limit 0 means no
-  clock). A round is one mode with the table in its settings
+  mistake; the `sneldiploma` comes after it, with 4.5 s per sum and 2
+  mistakes allowed (the parent changes the mistakes). A round is one mode with the table in its settings
   (`{"table": 3}`), so results per table are read with `json_extract`.
   **After two sneldiploma attempts in a row that were not passed, a child
   first practises** (`game.Diploma.Tries` and `Practise`,

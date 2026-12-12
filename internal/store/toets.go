@@ -56,14 +56,15 @@ func (s *Store) putSetting(key string, v any) error {
 	return err
 }
 
-// Toets returns a test with the limit and mistakes the parent chose.
+// Toets returns a test with the mistakes the parent allows. The time per
+// sum is fixed (game.Toetsen); a limit_ms stored by an older version is
+// left alone.
 func (s *Store) Toets(mode string) (game.Toets, error) {
 	t, ok := game.Toetsen[mode]
 	if !ok {
 		return t, fmt.Errorf("onbekende toets %q", mode)
 	}
 	var c struct {
-		LimitMS     int `json:"limit_ms"`
 		MaxMistakes int `json:"max_mistakes"`
 	}
 	found, err := s.setting("toets."+mode, &c)
@@ -71,19 +72,19 @@ func (s *Store) Toets(mode string) (game.Toets, error) {
 		return t, err
 	}
 	if found {
-		t.LimitMS, t.MaxMistakes = c.LimitMS, c.MaxMistakes
+		t.MaxMistakes = c.MaxMistakes
 	}
 	return t, nil
 }
 
-// Diploma returns a diploma with the limit and mistakes the parent chose.
+// Diploma returns a diploma with the mistakes the parent allows. The time
+// per sum is fixed (game.Diplomas), as for a test.
 func (s *Store) Diploma(mode string) (game.Diploma, error) {
 	d, ok := game.Diplomas[mode]
 	if !ok {
 		return d, fmt.Errorf("onbekend diploma %q", mode)
 	}
 	var c struct {
-		LimitMS     int `json:"limit_ms"`
 		MaxMistakes int `json:"max_mistakes"`
 	}
 	found, err := s.setting("toets."+mode, &c)
@@ -91,7 +92,7 @@ func (s *Store) Diploma(mode string) (game.Diploma, error) {
 		return d, err
 	}
 	if found {
-		d.LimitMS, d.MaxMistakes = c.LimitMS, c.MaxMistakes
+		d.MaxMistakes = c.MaxMistakes
 	}
 	return d, nil
 }
@@ -251,28 +252,20 @@ func toetsLock(p Player, t game.Toets, stands map[string]map[string]DiplomaStand
 	return p.Role != RoleParent && !passedBefore && have < len(tables), have, len(tables)
 }
 
-// SetToets changes the time limit and the mistakes allowed of a test or a
-// diploma. A diploma may have no time limit (0).
-func (s *Store) SetToets(mode string, limitMS, maxMistakes int) error {
+// SetToets changes the mistakes allowed of a test or a diploma. The time
+// per sum is not a setting: it is fixed in game.Toetsen and game.Diplomas.
+func (s *Store) SetToets(mode string, maxMistakes int) error {
 	if !game.IsTest(mode) {
 		return fmt.Errorf("onbekende toets %q", mode)
 	}
+	most := 30
 	if game.IsDiploma(mode) {
-		if limitMS != 0 && (limitMS < 1000 || limitMS > 30000) {
-			return errors.New("de tijd per som moet tussen 1 en 30 seconden liggen (of 0 voor geen tijd)")
-		}
-		if maxMistakes < 0 || maxMistakes >= game.Diplomas[mode].Count {
-			return fmt.Errorf("het aantal toegestane fouten moet tussen 0 en %d liggen", game.Diplomas[mode].Count-1)
-		}
-		return s.putSetting("toets."+mode, map[string]int{"limit_ms": limitMS, "max_mistakes": maxMistakes})
+		most = game.Diplomas[mode].Count - 1
 	}
-	if limitMS < 1000 || limitMS > 30000 {
-		return errors.New("de tijd per som moet tussen 1 en 30 seconden liggen")
+	if maxMistakes < 0 || maxMistakes > most {
+		return fmt.Errorf("het aantal toegestane fouten moet tussen 0 en %d liggen", most)
 	}
-	if maxMistakes < 0 || maxMistakes > 30 {
-		return errors.New("het aantal toegestane fouten moet tussen 0 en 30 liggen")
-	}
-	return s.putSetting("toets."+mode, map[string]int{"limit_ms": limitMS, "max_mistakes": maxMistakes})
+	return s.putSetting("toets."+mode, map[string]int{"max_mistakes": maxMistakes})
 }
 
 // Toetsen returns every test with settings and prize, in display order.

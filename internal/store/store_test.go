@@ -171,14 +171,22 @@ func TestToetsAndParent(t *testing.T) {
 	if _, err := diploma(par, "sneldiploma", 7, 0, 1000); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetToets("sneldiploma", 8000, 3); err != nil {
+	// The parent sets the mistakes allowed; the time per sum is fixed, also
+	// when an older version stored one.
+	if err := st.SetToets("sneldiploma", 3); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetToets("diploma", 500, 1); err == nil {
-		t.Fatal("diploma with half a second per sum accepted")
+	if err := st.SetToets("diploma", 20); err == nil {
+		t.Fatal("diploma with every sum wrong accepted")
 	}
-	if ds, _ := st.Diplomas(); len(ds) != 2 || ds[0].LimitMS != 0 || ds[0].MaxMistakes != 1 || ds[1].LimitMS != 8000 || ds[1].MaxMistakes != 3 {
+	if ds, _ := st.Diplomas(); len(ds) != 2 || ds[0].LimitMS != 0 || ds[0].MaxMistakes != 1 || ds[1].LimitMS != 4500 || ds[1].MaxMistakes != 3 {
 		t.Fatalf("diploma settings: %+v", ds)
+	}
+	if err := st.putSetting("toets.sneldiploma", map[string]int{"limit_ms": 9000, "max_mistakes": 2}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := st.Diploma("sneldiploma"); d.LimitMS != 4500 || d.MaxMistakes != 2 {
+		t.Fatalf("stored limit used: %+v", d)
 	}
 
 	play := func(p Player, wrongAt int, slowAt int) Round {
@@ -223,10 +231,10 @@ func TestToetsAndParent(t *testing.T) {
 	if r := play(par, 3, -1); *r.Passed {
 		t.Fatalf("wrong answer passed: %+v", r)
 	}
-	if err := st.SetToets("toets4", 3000, 2); err != nil {
+	if err := st.SetToets("toets4", 2); err != nil {
 		t.Fatal(err)
 	}
-	if tt, _ := st.Toets("toets4"); tt.LimitMS != 3000 || tt.MaxMistakes != 2 {
+	if tt, _ := st.Toets("toets4"); tt.LimitMS != 2500 || tt.MaxMistakes != 2 {
 		t.Fatalf("toets settings: %+v", tt)
 	}
 	board, _ := st.Rounds(0, "tafels", "toets4", "score", 10)

@@ -73,8 +73,8 @@ var Modes = map[string]string{
 // Toets is a times-tables test: a fixed list of sums, a time limit per sum
 // and a number of mistakes that is still allowed. A sum answered after the
 // limit counts as wrong. The test is passed when every sum was answered
-// with at most MaxMistakes wrong. LimitMS and MaxMistakes are defaults;
-// the parent can change them (stored in the settings table).
+// with at most MaxMistakes wrong. LimitMS is fixed; MaxMistakes is a
+// default the parent can change (stored in the settings table).
 type Toets struct {
 	Key         string `json:"key"`
 	Title       string `json:"title"`
@@ -153,8 +153,8 @@ func (t Toets) Need() []int {
 // table has two: the "diploma" (no time limit, to show the child knows the
 // sums) and after that the "sneldiploma" (a roomy time limit, to show it
 // knows them fairly fast). A child may start a Toets once it has the
-// sneldiploma of every table of that test. LimitMS (0: no limit) and
-// MaxMistakes are defaults; the parent can change them.
+// sneldiploma of every table of that test. LimitMS (0: no limit) is fixed;
+// MaxMistakes is a default the parent can change.
 //
 // Tries and Practise keep a child from trying over and over: after Tries
 // attempts in a row that were not passed, the diploma of that table stays
@@ -176,7 +176,7 @@ const diplomaRepeat = 2
 // Diplomas are the two diplomas of a table, by mode key.
 var Diplomas = map[string]Diploma{
 	"diploma":     {Key: "diploma", Title: "Tafeldiploma", Count: 10 * diplomaRepeat, LimitMS: 0, MaxMistakes: 1},
-	"sneldiploma": {Key: "sneldiploma", Title: "Sneldiploma", Count: 10 * diplomaRepeat, LimitMS: 4000, MaxMistakes: 2, Tries: 2, Practise: 10},
+	"sneldiploma": {Key: "sneldiploma", Title: "Sneldiploma", Count: 10 * diplomaRepeat, LimitMS: 4500, MaxMistakes: 2, Tries: 2, Practise: 10},
 }
 
 // DiplomaKeys is the order in which the diplomas of a table are earned.

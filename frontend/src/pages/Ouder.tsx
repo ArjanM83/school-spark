@@ -648,16 +648,16 @@ function ToetsSettingsCard() {
   )
 }
 
+// perSum writes a time per sum: "2,5 s", "4 s".
+const perSum = (ms: number) => secs(ms, ms % 1000 ? 1 : 0)
+
 function DiplomaEditor({ k, saved }: { k: DiplomaKind; saved: () => void }) {
-  const [limit, setLimit] = useState(String(k.limit_ms / 1000).replace('.', ','))
   const [maxM, setMaxM] = useState(String(k.max_mistakes))
   const [msg, setMsg] = useState('')
   const save = async () => {
     setMsg('')
     try {
-      const sec = Number(limit.replace(',', '.'))
-      if (isNaN(sec)) throw new Error('vul een getal in bij de seconden')
-      await api.setToets(k.key, Math.round(sec * 1000), Number(maxM))
+      await api.setToets(k.key, Number(maxM))
       setMsg('Opgeslagen')
       saved()
     } catch (e) {
@@ -667,10 +667,12 @@ function DiplomaEditor({ k, saved }: { k: DiplomaKind; saved: () => void }) {
   return (
     <div className="card toets-editor">
       <h3 className="side-title">{k.title}</h3>
-      <div className="muted">{k.key === 'diploma' ? 'De eerste stap van een tafel. Standaard zonder klok (0 seconden = geen klok).' : 'De tweede stap van een tafel, met een ruime tijd per som (0 seconden = geen klok).'}</div>
+      <div className="muted">
+        {k.limit_ms > 0
+          ? `De tweede stap van een tafel, met een klok: ${perSum(k.limit_ms)} per som. Die tijd staat vast.`
+          : 'De eerste stap van een tafel, zonder klok.'}
+      </div>
       <div className="te-row">
-        <label className="field small"><span>Seconden per som</span>
-          <input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
         <label className="field small"><span>Fouten toegestaan</span>
           <input inputMode="numeric" value={maxM} onChange={(e) => setMaxM(e.target.value.replace(/[^0-9]/g, ''))} /></label>
       </div>
@@ -683,7 +685,6 @@ function DiplomaEditor({ k, saved }: { k: DiplomaKind; saved: () => void }) {
 }
 
 function ToetsEditor({ t, saved }: { t: ToetsInfo; saved: () => void }) {
-  const [limit, setLimit] = useState(String(t.limit_ms / 1000).replace('.', ','))
   const [maxM, setMaxM] = useState(String(t.max_mistakes))
   const [title, setTitle] = useState(t.prize.title)
   const [file, setFile] = useState<File | null>(null)
@@ -691,8 +692,7 @@ function ToetsEditor({ t, saved }: { t: ToetsInfo; saved: () => void }) {
   const save = async () => {
     setMsg('')
     try {
-      const sec = Number(limit.replace(',', '.'))
-      await api.setToets(t.key, Math.round(sec * 1000), Number(maxM))
+      await api.setToets(t.key, Number(maxM))
       const form = new FormData()
       form.append('title', title)
       if (file) form.append('image', file)
@@ -707,10 +707,10 @@ function ToetsEditor({ t, saved }: { t: ToetsInfo; saved: () => void }) {
   return (
     <div className="card toets-editor">
       <h3 className="side-title">{t.title}</h3>
-      <div className="muted">{t.count} sommen. {t.focus?.length ? `Vooral tafel ${t.focus.join(', ')}.` : `Tafels ${t.tables.join(', ')}.`}</div>
+      <div className="muted">
+        {t.count} sommen, {perSum(t.limit_ms)} per som (die tijd staat vast). {t.focus?.length ? `Vooral tafel ${t.focus.join(', ')}.` : `Tafels ${t.tables.join(', ')}.`}
+      </div>
       <div className="te-row">
-        <label className="field small"><span>Seconden per som</span>
-          <input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
         <label className="field small"><span>Fouten toegestaan</span>
           <input inputMode="numeric" value={maxM} onChange={(e) => setMaxM(e.target.value.replace(/[^0-9]/g, ''))} /></label>
       </div>

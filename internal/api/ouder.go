@@ -265,18 +265,17 @@ func registerOuder(mux *http.ServeMux, st *store.Store) {
 			return
 		}
 		var in struct {
-			LimitMS     int `json:"limit_ms"`
 			MaxMistakes int `json:"max_mistakes"`
 		}
 		if err := readJSON(r, &in); err != nil {
 			fail(w, err)
 			return
 		}
-		if err := st.SetToets(r.PathValue("key"), in.LimitMS, in.MaxMistakes); err != nil {
+		if err := st.SetToets(r.PathValue("key"), in.MaxMistakes); err != nil {
 			fail(w, err)
 			return
 		}
-		logging.Info("Toets %s: %d ms per sum, %d mistakes allowed", r.PathValue("key"), in.LimitMS, in.MaxMistakes)
+		logging.Info("Toets %s: %d mistakes allowed", r.PathValue("key"), in.MaxMistakes)
 		writeJSON(w, 200, map[string]bool{"ok": true})
 		changed()
 	})

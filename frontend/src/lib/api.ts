@@ -266,7 +266,8 @@ export const api = {
   prizeUrl: (key: string, updated: string) => `api/toetsen/${key}/prize?v=${encodeURIComponent(updated)}`,
   live: () => call<LivePlayer[]>('GET', 'api/ouder/live'),
   insights: (id: number) => call<Insights>('GET', `api/ouder/players/${id}/insights?exercise=tafels`),
-  setToets: (key: string, limit_ms: number, max_mistakes: number) => call<{ ok: boolean }>('PUT', `api/ouder/toetsen/${key}`, { limit_ms, max_mistakes }),
+  // the time per sum is fixed; a parent sets the mistakes allowed only
+  setToets: (key: string, max_mistakes: number) => call<{ ok: boolean }>('PUT', `api/ouder/toetsen/${key}`, { max_mistakes }),
   setPrize: (key: string, form: FormData) => call<{ ok: boolean }>('PUT', `api/ouder/toetsen/${key}/prize`, form),
   deletePrize: (key: string) => call<{ ok: boolean }>('DELETE', `api/ouder/toetsen/${key}/prize`),
   setPrefs: (id: number, prefs: Prefs) => call<{ ok: boolean }>('PUT', `api/players/${id}/prefs`, prefs),
