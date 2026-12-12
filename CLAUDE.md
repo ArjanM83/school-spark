@@ -208,8 +208,8 @@ Logs: `docker logs --tail 50 am-basisschool`.
 
 **This repo is public.** The owner's host, SSH user, docker command, port
 registration and the Drive folder are not in it; they are in the owner's
-private notes (Prive repo, `IT/Eigen bouwsels/AM-Basisschool.md`, section
-Techniek). Never add host names, IP addresses, folder IDs, names of
+private notes (Prive repo, `IT/Eigen bouwsels/AM-Basisschool/Techniek en
+uitrol.md`). Never add host names, IP addresses, folder IDs, names of
 players or other personal details to this repo, its commit messages or its
 tests.
 
