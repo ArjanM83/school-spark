@@ -93,7 +93,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
 
       <h2 className="section-title center">Kies je spel</h2>
       <div className="mode-grid">
-        <button className="mode-card reis pop-in" disabled={none} onClick={() => start('reis')}>
+        <button className="mode-card reis" disabled={none} onClick={() => start('reis')}>
           <div className="mode-art">
             <svg viewBox="0 0 120 70" width="150">
               {['#ff5f7e', '#ffa53b', '#ffe14d', '#5fdc8a', '#4fb4ff', '#a77bff'].map((c, i) => (
@@ -105,7 +105,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
           <div className="mode-text">Reis over de regenboog naar het kasteel. 15 sommen goed en je bent er!</div>
           {best.reis ? <div className="mode-best">Record: {best.reis}</div> : <div className="mode-best new">Nog niet gespeeld</div>}
         </button>
-        <button className="mode-card jacht pop-in" style={{ animationDelay: '0.08s' }} disabled={none} onClick={() => start('jacht')}>
+        <button className="mode-card jacht" disabled={none} onClick={() => start('jacht')}>
           <div className="mode-art">
             <svg viewBox="0 0 120 70" width="150">
               {[[25, 30, 14], [60, 22, 20], [95, 34, 12], [42, 56, 9], [82, 58, 10]].map(([x, y, r], i) => (
@@ -118,7 +118,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
           <div className="mode-text">Eén minuut! Hoeveel sterren vang jij? Snel antwoorden geeft extra punten.</div>
           {best.jacht ? <div className="mode-best">Record: {best.jacht}</div> : <div className="mode-best new">Nog niet gespeeld</div>}
         </button>
-        <button className="mode-card lastig pop-in" style={{ animationDelay: '0.16s' }} disabled={none || tricky.length === 0} onClick={() => start('lastig')}>
+        <button className="mode-card lastig" disabled={none || tricky.length === 0} onClick={() => start('lastig')}>
           <div className="mode-art">
             <svg viewBox="0 0 120 70" width="150">
               <path d="M60 64 C20 40 18 12 40 10 C50 9 57 16 60 22 C63 16 70 9 80 10 C102 12 100 40 60 64 Z" fill="#ff6fae" stroke="#fff" strokeWidth="3" />
@@ -135,7 +135,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         </button>
       </div>
 
-      <button className="hx-banner pop-in" style={{ animationDelay: '0.24s' }} disabled={none} onClick={() => { if (!none) { sfx.spooky(); go(heksRoute(player.id)) } }}>
+      <button className="hx-banner" disabled={none} onClick={() => { if (!none) { sfx.spooky(); go(heksRoute(player.id)) } }}>
         <span className="hx-banner-art"><Scene k="bezem" /></span>
         <span className="hx-banner-text">
           <span className="hx-banner-title">Het Heksenbos</span>
@@ -156,7 +156,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         const st = progress?.toetsen?.[t.key]
         const locked = !!st?.locked
         return (
-          <section key={t.key} className="card road pop-in" style={{ animationDelay: `${0.24 + ti * 0.08}s` }}>
+          <section key={t.key} className="card road">
             <h3 className="road-title">Op weg naar de {t.title}</h3>
             <div className="road-text">
               Haal van elke tafel eerst het <b>tafeldiploma</b> (zonder klok) en daarna het <b>sneldiploma</b> (met klok).

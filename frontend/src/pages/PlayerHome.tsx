@@ -24,7 +24,7 @@ export function PlayerHome({ player }: { player: Player }) {
         </div>
       </div>
       {ouder && (
-        <button className="card ouder-card pop-in" onClick={() => go(`p/${player.id}/ouder`)}>
+        <button className="card ouder-card" onClick={() => go(`p/${player.id}/ouder`)}>
           <span className="oc-icon"><Eye size={44} /></span>
           <span>
             <b>Hoe gaat het met de kinderen?</b>
@@ -34,14 +34,14 @@ export function PlayerHome({ player }: { player: Player }) {
         </button>
       )}
       <div className="subject-grid">
-        {SUBJECTS.map((s, i) => {
+        {SUBJECTS.map((s) => {
           const list = exercisesFor(s.key, player.groep)
           const open = list.some((e) => e.available)
           return (
             <button
               key={s.key}
-              className={`subject-card pop-in ${open ? '' : 'soon'}`}
-              style={{ ['--accent' as string]: s.color, animationDelay: `${i * 0.08}s` }}
+              className={`subject-card ${open ? '' : 'soon'}`}
+              style={{ ['--accent' as string]: s.color }}
               onClick={() => {
                 sfx.tap()
                 go(`p/${player.id}/${s.key}`)
@@ -82,11 +82,11 @@ export function SubjectPage({ player, subject }: { player: Player; subject: Subj
       <h2 className="section-title">Kies een oefening</h2>
       {list.length === 0 && <div className="card empty">Voor groep {player.groep} staan hier nog geen oefeningen. Die komen eraan!</div>}
       <div className="exercise-grid">
-        {list.map((e, i) => (
+        {list.map((e) => (
           <button
             key={e.key}
-            className={`exercise-card pop-in ${e.available ? '' : 'soon'}`}
-            style={{ animationDelay: `${i * 0.06}s`, ['--accent' as string]: s.color }}
+            className={`exercise-card ${e.available ? '' : 'soon'}`}
+            style={{ ['--accent' as string]: s.color }}
             disabled={!e.available}
             onClick={() => {
               sfx.tap()

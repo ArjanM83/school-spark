@@ -55,14 +55,13 @@ export function Stable({ player, onPlayer }: { player: Player; onPlayer: (p: Pla
 function Grid({ list, player, choose }: { list: UnicornDef[]; player: Player; choose: (key: string) => void }) {
   return (
     <div className="stable-grid">
-      {list.map((u, i) => {
+      {list.map((u) => {
         const have = player.unicorns.includes(u.key)
         const mine = u.key === player.avatar
         return (
           <button
             key={u.key}
-            className={`stable-card pop-in ${have ? '' : 'locked'} ${mine ? 'mine' : ''} ${u.special ? 'special' : ''}`}
-            style={{ animationDelay: `${i * 0.04}s` }}
+            className={`stable-card ${have ? '' : 'locked'} ${mine ? 'mine' : ''} ${u.special ? 'special' : ''}`}
             disabled={!have}
             onClick={() => choose(u.key)}
           >

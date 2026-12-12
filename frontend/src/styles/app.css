@@ -109,6 +109,8 @@ p { margin: 0.4em 0; }
 .error { color: #d63b4b; margin-top: 10px; font-weight: 550; }
 .hint { color: var(--pink-d); margin-top: 12px; font-weight: 550; text-align: center; }
 
+/* Only for something that is won or revealed (a diploma, a prize, a page of
+   a story). The cards of a menu page are drawn at once, all together. */
 .pop-in { animation: popin .45s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes popin { from { opacity: 0; transform: scale(.85) translateY(12px); } to { opacity: 1; transform: none; } }
 .bob { animation: bob 2.6s ease-in-out infinite; }

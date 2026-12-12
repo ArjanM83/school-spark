@@ -18,7 +18,7 @@ export function StoryPage({ player, story, chapter, onNext }: { player: Player; 
   const ch = story.chapters[chapter]
   const page = ch ?? story.ending
   return (
-    <div className={`hx-story pop-in ${ch ? '' : 'ending'}`} key={chapter}>
+    <div className={`hx-story ${ch ? '' : 'ending'}`} key={chapter}>
       <div className="hx-art">
         <Scene k={page.scene} />
         <div className="hx-me"><Avatar k={player.avatar} size={96} /></div>

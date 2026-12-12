@@ -29,11 +29,10 @@ export function Players() {
         <Loading />
       ) : (
         <div className="player-grid">
-          {players.map((p, i) => (
+          {players.map((p) => (
             <button
               key={p.id}
-              className="player-card pop-in"
-              style={{ animationDelay: `${i * 0.06}s` }}
+              className="player-card"
               onClick={() => {
                 sfx.tap()
                 go(`p/${p.id}`)

@@ -160,6 +160,11 @@ and a page is drawn once, complete. What to keep in mind:
   an `api` call, so the next page sees it.
 - Within a page, keep what is in view until the new data is there (as
   "Nog een keer" does in `Play.tsx`); do not set data to null first.
+- A page is drawn at once, all of it: no cards that come in one after
+  another (no `pop-in` with an `animationDelay` on the cards of a menu
+  page; that looked like flashing). `pop-in` is only for something that is
+  won or revealed: a diploma, a prize. The lines of a Heksenbos story still
+  come in one by one, as the story is told.
 - Scrolling to the top happens at the swap (`Pages`), not on the hash
   change. An input with `autoFocus` also needs `data-autofocus`: it could
   not take the cursor while out of sight.

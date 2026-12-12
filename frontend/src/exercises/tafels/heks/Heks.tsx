@@ -56,7 +56,7 @@ export function HeksPage({ player, storyKey, onPlayer }: { player: Player; story
           const stand = progress?.stories?.[s.key]
           const open = storyOpen(player, progress, i)
           return (
-            <button key={s.key} className={`hx-card pop-in ${open ? '' : 'locked'} ${stand ? 'done' : ''}`} style={{ animationDelay: `${i * 0.07}s` }}
+            <button key={s.key} className={`hx-card ${open ? '' : 'locked'} ${stand ? 'done' : ''}`}
               disabled={!open} onClick={() => { sfx.tap(); go(heksRoute(player.id, s.key)) }}>
               <div className="hx-card-art">
                 <Scene k={s.chapters[0].scene} />
