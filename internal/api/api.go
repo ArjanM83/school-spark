@@ -263,6 +263,21 @@ func Register(mux *http.ServeMux, st *store.Store) {
 		writeJSON(w, 200, map[string]any{"modes": modes, "players": totals})
 	})
 
+	// TEMPORARY, to find a flash that only shows on a phone: what the
+	// browser saw (frontend lib/debug.ts) goes into the log. Remove with it.
+	mux.HandleFunc("POST /api/debug", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 32<<10))
+		for _, line := range strings.Split(string(body), "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				if len(line) > 300 {
+					line = line[:300]
+				}
+				logging.Info("Client %s", line)
+			}
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown endpoint"})
 	})
