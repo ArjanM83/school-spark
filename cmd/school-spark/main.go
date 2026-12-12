@@ -1,4 +1,4 @@
-// Command am-basisschool serves AM Basisschool, practice games for primary
+// Command school-spark serves School Spark, practice games for primary
 // school: the React GUI, the JSON API and a read-only MCP server on one port.
 package main
 
@@ -9,13 +9,13 @@ import (
 	"time"
 	_ "time/tzdata" // the image needs no tzdata package for Europe/Amsterdam
 
-	ambasisschool "github.com/ArjanM83/am-basisschool"
-	"github.com/ArjanM83/am-basisschool/internal/api"
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/backup"
-	"github.com/ArjanM83/am-basisschool/internal/logging"
-	"github.com/ArjanM83/am-basisschool/internal/mcpserver"
-	"github.com/ArjanM83/am-basisschool/internal/store"
+	schoolspark "github.com/ArjanM83/school-spark"
+	"github.com/ArjanM83/school-spark/internal/api"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/backup"
+	"github.com/ArjanM83/school-spark/internal/logging"
+	"github.com/ArjanM83/school-spark/internal/mcpserver"
+	"github.com/ArjanM83/school-spark/internal/store"
 )
 
 func main() {
@@ -36,7 +36,7 @@ func main() {
 	mux := http.NewServeMux()
 	api.Register(mux, st)
 	mux.Handle("/mcp", mcpserver.Handler(st))
-	mux.Handle("/", api.Frontend(ambasisschool.Frontend()))
+	mux.Handle("/", api.Frontend(schoolspark.Frontend()))
 
 	srv := &http.Server{
 		Addr:              ":" + app.Port(),

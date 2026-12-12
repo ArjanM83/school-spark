@@ -1,4 +1,4 @@
-# AM Basisschool
+# School Spark
 
 Practice games for primary school children, in the browser on the home
 network. The first exercise is multiplication tables (keersommen) with a
@@ -27,8 +27,8 @@ Without Docker:
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..
-go build -o am-basisschool ./cmd/am-basisschool
-AM_DATA_DIR=./data ./am-basisschool        # http://localhost:2062
+go build -o school-spark ./cmd/school-spark
+AM_DATA_DIR=./data ./school-spark        # http://localhost:2062
 ```
 
 Then open the app, add a parent profile (with a pin) and the children.
@@ -54,7 +54,7 @@ The data dir holds `Database/AM_DB.db`, `logs/` and, optionally,
 
 ## Backups
 
-Every day there is one backup, `YYYY_MM_DD_AM_Basisschool.zip`, with a
+Every day there is one backup, `YYYY_MM_DD_School_Spark.zip`, with a
 consistent snapshot of the database. Today's file is replaced shortly after
 every finished round and every change a parent makes, and an hourly check
 makes it if it is missing. The last 14 days and the earliest file of each
@@ -84,7 +84,7 @@ gives you) with one field added:
 ```
 
 Share the Drive folder with the service account as editor and put the file
-in the container with `docker cp backup.json am-basisschool:/data/settings/`.
+in the container with `docker cp backup.json school-spark:/data/settings/`.
 Keep it out of git (`.gitignore` already excludes `settings/` and
 `backup.json`).
 
@@ -93,7 +93,7 @@ Keep it out of git (`.gitignore` already excludes `settings/` and
 Unzip a backup, stop the container, copy `AM_DB.db` to
 `/data/Database/AM_DB.db`, remove the old `-wal` and `-shm` files and start
 the container again. With the volume, a helper container is the easiest
-way: `docker run --rm -v "$PWD":/in --volumes-from am-basisschool alpine sh -c
+way: `docker run --rm -v "$PWD":/in --volumes-from school-spark alpine sh -c
 'cp /in/Database/AM_DB.db /data/Database/ && rm -f /data/Database/AM_DB.db-wal /data/Database/AM_DB.db-shm'`.
 
 ## Deploy

@@ -1,4 +1,4 @@
-# AM Basisschool
+# School Spark
 
 Guidance for Claude Code when working in this repo.
 
@@ -128,10 +128,10 @@ Control the app is only reachable on the home network.
 - The built frontend (`frontend/dist`) is embedded with `go:embed` (`embed.go`).
 
 ```
-cmd/am-basisschool/     main: the HTTP server and the backup operator
+cmd/school-spark/     main: the HTTP server and the backup operator
 embed.go                embeds frontend/dist
 internal/app/           port, data dir, time zone, version
-internal/logging/       logs/AM Basisschool.log, line format of the other AM apps
+internal/logging/       logs/School Spark.log, line format of the other AM apps
 internal/game/          exercises and answer checking, points, stars, unicorns, mastery
 internal/store/         SQLite: players, rounds, answers, unicorns; progress and totals
 internal/backup/        daily backup zip in Google Drive, refreshed after every round
@@ -219,8 +219,8 @@ Go is not on the PATH of the dev container: `export PATH=$PATH:/usr/local/go/bin
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..
-go vet ./... && go test ./... && go build -o am-basisschool ./cmd/am-basisschool
-AM_DATA_DIR=/tmp/abtest AM_PORT=2162 ./am-basisschool     # http://localhost:2162
+go vet ./... && go test ./... && go build -o school-spark ./cmd/school-spark
+AM_DATA_DIR=/tmp/abtest AM_PORT=2162 ./school-spark     # http://localhost:2162
 # frontend hot reload: Go server on 2062 and `npm run dev` (Vite proxies /api)
 ```
 
@@ -244,7 +244,7 @@ The script pulls `main`, builds, recreates the container and waits until
 it is healthy. With the volume the data simply stays. With the
 container-only variant, and when switching between the two, it carries
 `/data` from the old container to the new one (tar streams through a parked
-`am-basisschool-carry` container, and a helper container with
+`school-spark-carry` container, and a helper container with
 `--volumes-from` where a volume is involved, because `docker cp` writes
 under a volume of a container that has not run). If something fails the
 carry container stays with the data; the script refuses to run while it
@@ -254,11 +254,11 @@ were tested on a Synology NAS on 2026-12-06. Never run `docker compose up
 container.
 
 Check: `curl -s http://<host>:<port>/api/session` shows the new `version`.
-Logs: `docker logs --tail 50 am-basisschool`.
+Logs: `docker logs --tail 50 school-spark`.
 
 **This repo is public.** The owner's host, SSH user, docker command, port
 registration and the Drive folder are not in it; they are in the owner's
-private notes (Prive repo, `IT/Eigen bouwsels/AM-Basisschool/Techniek en
+private notes (Prive repo, `IT/Eigen bouwsels/School Spark/Techniek en
 uitrol.md`). Never add host names, IP addresses, folder IDs, names of
 players or other personal details to this repo, its commit messages or its
 tests.

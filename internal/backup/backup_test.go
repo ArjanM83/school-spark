@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/store"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/store"
 )
 
 func TestKeep(t *testing.T) {
@@ -29,14 +29,14 @@ func TestKeep(t *testing.T) {
 	names = append(names, "notes.txt")
 	keep := Keep(names, now)
 	want := map[string]bool{
-		"2027_03_20_AM_Basisschool.zip": true,  // today
-		"2027_03_07_AM_Basisschool.zip": true,  // 14th day back
-		"2027_03_06_AM_Basisschool.zip": false, // 15th day back
-		"2027_03_01_AM_Basisschool.zip": true,  // first of this month
-		"2026_06_02_AM_Basisschool.zip": true,  // earliest of June
-		"2026_06_03_AM_Basisschool.zip": false,
-		"2026_04_01_AM_Basisschool.zip": true,  // 12th month back
-		"2026_03_01_AM_Basisschool.zip": false, // 13th month back
+		"2027_03_20_School_Spark.zip": true,  // today
+		"2027_03_07_School_Spark.zip": true,  // 14th day back
+		"2027_03_06_School_Spark.zip": false, // 15th day back
+		"2027_03_01_School_Spark.zip": true,  // first of this month
+		"2026_06_02_School_Spark.zip": true,  // earliest of June
+		"2026_06_03_School_Spark.zip": false,
+		"2026_04_01_School_Spark.zip": true,  // 12th month back
+		"2026_03_01_School_Spark.zip": false, // 13th month back
 		"notes.txt":                     true,
 	}
 	for n, w := range want {

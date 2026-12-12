@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"sort"
 
-	"github.com/ArjanM83/am-basisschool/internal/game"
+	"github.com/ArjanM83/school-spark/internal/game"
 )
 
 // Progress is everything the "how am I doing" pages show for one player

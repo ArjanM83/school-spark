@@ -19,7 +19,7 @@ export function Players() {
         <div className="logo-row">
           <Unicorn size={96} className="bob" />
           <div>
-            <h1 className="logo">AM Basisschool</h1>
+            <h1 className="logo">School Spark</h1>
             <div className="logo-sub">Oefenen in het land van de eenhoorns</div>
           </div>
         </div>

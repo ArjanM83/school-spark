@@ -4,7 +4,7 @@
 // in a local folder (AM_BACKUP_DIR, default Backups in the data dir;
 // "off" turns local backups off).
 //
-// One file per day, "YYYY_MM_DD_AM_Basisschool.zip" with Database/AM_DB.db
+// One file per day, "YYYY_MM_DD_School_Spark.zip" with Database/AM_DB.db
 // inside. Shortly after every finished round today's file is replaced, so at
 // most the last round is ever lost. Every hour the operator also makes
 // today's file if it does not exist yet. Both keep the last 14 days and the
@@ -25,13 +25,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/logging"
-	"github.com/ArjanM83/am-basisschool/internal/store"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/logging"
+	"github.com/ArjanM83/school-spark/internal/store"
 )
 
 const (
-	suffix   = "_AM_Basisschool.zip"
+	suffix   = "_School_Spark.zip"
 	keepDays = 14
 	keepMons = 12
 	// Delay is how long the operator waits after a finished round, so a
@@ -52,7 +52,7 @@ func dayOf(name string) (time.Time, bool) {
 
 // Zip makes a consistent snapshot of the database and returns it zipped.
 func Zip(st *store.Store) ([]byte, error) {
-	tmp := filepath.Join(os.TempDir(), fmt.Sprintf("am_basisschool_snapshot_%d.db", time.Now().UnixNano()))
+	tmp := filepath.Join(os.TempDir(), fmt.Sprintf("school_spark_snapshot_%d.db", time.Now().UnixNano()))
 	defer os.Remove(tmp)
 	if err := st.Snapshot(tmp); err != nil {
 		return nil, fmt.Errorf("database snapshot: %w", err)

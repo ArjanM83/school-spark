@@ -10,7 +10,7 @@ import (
 )
 
 // Title is the human readable application name.
-const Title = "AM Basisschool"
+const Title = "School Spark"
 
 // Version (short commit hash) and VersionDate (commit time, RFC 3339) are
 // set at build time with -ldflags "-X ...app.Version=... -X ...app.VersionDate=...".

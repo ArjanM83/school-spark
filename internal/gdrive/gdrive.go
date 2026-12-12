@@ -19,7 +19,7 @@ import (
 
 	"golang.org/x/oauth2/jwt"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
+	"github.com/ArjanM83/school-spark/internal/app"
 )
 
 const (

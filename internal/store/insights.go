@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/game"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/game"
 )
 
 // Stat summarises a set of answers. MedianMS is the median time of the

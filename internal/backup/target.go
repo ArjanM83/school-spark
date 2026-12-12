@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/gdrive"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/gdrive"
 )
 
 // errDisabled means AM_BACKUP_DIR=off and no Drive configuration.

@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ArjanM83/am-basisschool/internal/game"
-	"github.com/ArjanM83/am-basisschool/internal/logging"
-	"github.com/ArjanM83/am-basisschool/internal/store"
+	"github.com/ArjanM83/school-spark/internal/game"
+	"github.com/ArjanM83/school-spark/internal/logging"
+	"github.com/ArjanM83/school-spark/internal/store"
 )
 
 // ---- pin sessions ---------------------------------------------------------------

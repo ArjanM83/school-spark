@@ -1,4 +1,4 @@
-// Package logging writes "<data dir>/logs/AM Basisschool.log" and stdout,
+// Package logging writes "<data dir>/logs/School Spark.log" and stdout,
 // with the line format of the other AM apps:
 // "YYYY-MM-DD HH:MM:SS,mmm - LEVEL - message".
 package logging
@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
+	"github.com/ArjanM83/school-spark/internal/app"
 )
 
 var (

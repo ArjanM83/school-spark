@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ArjanM83/am-basisschool/internal/game"
+	"github.com/ArjanM83/school-spark/internal/game"
 )
 
 // ToetsSettings are stored in the settings of a test round: the sums in

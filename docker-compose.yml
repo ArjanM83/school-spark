@@ -5,13 +5,13 @@
 # (or a plain `docker compose up -d --build`) keep it. Without a Google
 # Drive key the app writes a backup zip every day to ./backups on the host.
 # docker-compose.container-only.yml is the variant without any volume.
-name: am-basisschool
+name: school-spark
 services:
-  am-basisschool:
+  school-spark:
     build:
       context: .
-    image: am-basisschool
-    container_name: am-basisschool
+    image: school-spark
+    container_name: school-spark
     # Host networking: binds AM_PORT directly on the host's LAN IP (GUI + API + MCP on /mcp).
     network_mode: host
     restart: unless-stopped

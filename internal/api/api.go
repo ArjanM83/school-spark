@@ -15,10 +15,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/game"
-	"github.com/ArjanM83/am-basisschool/internal/logging"
-	"github.com/ArjanM83/am-basisschool/internal/store"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/game"
+	"github.com/ArjanM83/school-spark/internal/logging"
+	"github.com/ArjanM83/school-spark/internal/store"
 )
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

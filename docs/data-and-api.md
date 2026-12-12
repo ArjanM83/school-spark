@@ -1,4 +1,4 @@
-# AM Basisschool: data and API
+# School Spark: data and API
 
 Moved out of `CLAUDE.md` on 2026-12-09.
 
@@ -16,7 +16,7 @@ Moved out of `CLAUDE.md` on 2026-12-09.
   folder `AM_BACKUP_DIR` (default `Backups` in the data dir; `off` turns
   it off). A snapshot (`VACUUM INTO`) is made in the temp dir, zipped in
   memory as `Database/AM_DB.db` and stored as
-  `YYYY_MM_DD_AM_Basisschool.zip`. Today's file is replaced 20 s after
+  `YYYY_MM_DD_School_Spark.zip`. Today's file is replaced 20 s after
   every finished round and every change a parent makes (players, test
   settings, prizes; changes in that window share one backup), and an
   hourly check creates it if missing. Both targets keep the last 14 days

@@ -13,12 +13,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/game"
-	"github.com/ArjanM83/am-basisschool/internal/store"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/game"
+	"github.com/ArjanM83/school-spark/internal/store"
 )
 
-const instructions = "Read-only view of AM Basisschool, the practice game for primary school children. " +
+const instructions = "Read-only view of School Spark, the practice game for primary school children. " +
 	"Players have a name and a school year (groep). Exercises are keyed ('tafels' = multiplication tables; " +
 	"item 'AxT' means A times the table of T, e.g. '3x7' = 3 x 7). Mastery levels per item: nieuw (never asked), " +
 	"lastig (mostly wrong lately), oefenen (some mistakes or slow), goed (right lately), super (right and fast). " +

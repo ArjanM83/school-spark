@@ -2,7 +2,7 @@
 // The speaker button in the top bar turns them off (kept in localStorage).
 
 let ctx: AudioContext | null = null
-const KEY = 'am-basisschool-sound'
+const KEY = 'school-spark-sound'
 
 export function soundOn(): boolean {
   return localStorage.getItem(KEY) !== 'off'

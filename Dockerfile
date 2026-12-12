@@ -16,12 +16,12 @@ COPY --from=frontend /src/frontend/dist ./frontend/dist
 ARG VERSION=dev
 ARG VERSION_DATE=
 RUN CGO_ENABLED=0 go build -trimpath \
-    -ldflags "-s -w -X github.com/ArjanM83/am-basisschool/internal/app.Version=${VERSION} -X github.com/ArjanM83/am-basisschool/internal/app.VersionDate=${VERSION_DATE}" \
-    -o /out/am-basisschool ./cmd/am-basisschool
+    -ldflags "-s -w -X github.com/ArjanM83/school-spark/internal/app.Version=${VERSION} -X github.com/ArjanM83/school-spark/internal/app.VersionDate=${VERSION_DATE}" \
+    -o /out/school-spark ./cmd/school-spark
 
 FROM alpine:3
-COPY --from=backend /out/am-basisschool /usr/local/bin/am-basisschool
+COPY --from=backend /out/school-spark /usr/local/bin/school-spark
 ENV TZ=Europe/Amsterdam AM_DATA_DIR=/data AM_PORT=2062
 WORKDIR /data
 HEALTHCHECK --interval=60s --timeout=5s CMD wget -qO- "http://127.0.0.1:${AM_PORT}/api/session" >/dev/null || exit 1
-ENTRYPOINT ["/usr/local/bin/am-basisschool"]
+ENTRYPOINT ["/usr/local/bin/school-spark"]

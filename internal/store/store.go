@@ -25,8 +25,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/ArjanM83/am-basisschool/internal/app"
-	"github.com/ArjanM83/am-basisschool/internal/game"
+	"github.com/ArjanM83/school-spark/internal/app"
+	"github.com/ArjanM83/school-spark/internal/game"
 )
 
 // ErrNotFound is returned for an unknown (or deleted) player or round.

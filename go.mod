@@ -1,4 +1,4 @@
-module github.com/ArjanM83/am-basisschool
+module github.com/ArjanM83/school-spark
 
 go 1.26.5
 

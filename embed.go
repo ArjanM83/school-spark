@@ -1,5 +1,5 @@
-// Package ambasisschool embeds the built React frontend in the binary.
-package ambasisschool
+// Package schoolspark embeds the built React frontend in the binary.
+package schoolspark
 
 import (
 	"embed"

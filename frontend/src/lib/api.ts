@@ -190,7 +190,7 @@ export type Insights = {
 // and on a restart: then a request answers "pincode nodig" and the GUI asks
 // for the pin again (event 'auth-lost').
 type Token = { player: number; token: string; expires: number }
-const TOKEN_KEY = 'am-basisschool-token'
+const TOKEN_KEY = 'school-spark-token'
 const TOKEN_TTL = 12 * 60 * 60 * 1000
 function loadToken(): Token | null {
   try {

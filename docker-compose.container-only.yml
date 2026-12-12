@@ -7,13 +7,13 @@
 # to the new one; a plain `docker compose up -d` after a build would start
 # empty. Without settings/backup.json the backups go to /data/Backups inside
 # the container, which does not protect against losing the container.
-name: am-basisschool
+name: school-spark
 services:
-  am-basisschool:
+  school-spark:
     build:
       context: .
-    image: am-basisschool
-    container_name: am-basisschool
+    image: school-spark
+    container_name: school-spark
     network_mode: host
     restart: unless-stopped
     init: true
