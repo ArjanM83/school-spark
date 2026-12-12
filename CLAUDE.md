@@ -139,6 +139,31 @@ frontend/src/
   lib/                  api, router, sound, confetti
 ```
 
+## Going from page to page: no empty page in between
+
+`Pages` in `App.tsx` draws a new route out of sight first (`Layer`,
+`display: none`), next to the page in view, and swaps the two when the new
+page has its data. So a tap never shows an empty sky between two pages,
+and a page is drawn once, complete. What to keep in mind:
+
+- A page that waits for data says so: draw `<Loading />`, or call
+  `useWaiting(!ready)` when it draws nothing (`common.tsx`). A page that
+  does neither is shown at once, half filled. Wait for all its requests
+  together (`Promise.allSettled`) rather than drawing in steps.
+- After `HOLD_MS` (half a second) the new page takes over anyway, with the
+  loading sign in view at once (class `late`). The sign is otherwise
+  invisible for its first half second.
+- Every route is its own page instance: state does not carry over from one
+  route to the next. The player does, through `knownPlayer` and `remember`
+  in `api.ts` (filled by the start page; `PlayerRoutes` asks the server
+  only for a player it does not know). Change a player with `onPlayer` or
+  an `api` call, so the next page sees it.
+- Within a page, keep what is in view until the new data is there (as
+  "Nog een keer" does in `Play.tsx`); do not set data to null first.
+- Scrolling to the top happens at the swap (`Pages`), not on the hash
+  change. An input with `autoFocus` also needs `data-autofocus`: it could
+  not take the cursor while out of sight.
+
 ## Adding an exercise
 
 1. `internal/game/game.go`: add an entry to `Exercises` with a `Check`

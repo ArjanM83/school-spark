@@ -91,7 +91,7 @@ export function PlayerForm({ player }: { player?: Player }) {
         </div>
         <label className="field">
           <span>Hoe heet je?</span>
-          <input autoFocus value={name} maxLength={30} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} placeholder="Naam" />
+          <input autoFocus data-autofocus value={name} maxLength={30} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} placeholder="Naam" />
         </label>
         {!player && (
           <div className="field">

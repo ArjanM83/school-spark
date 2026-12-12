@@ -444,6 +444,8 @@ p { margin: 0.4em 0; }
 /* The loading sign stays away for the first half second: a page that loads
    fast should not flash it. */
 .loading { text-align: center; margin-top: 80px; font-size: 22px; color: var(--ink-2); animation: loadin .25s ease .5s both; }
+/* A page that took over while still loading has waited long enough already. */
+.late .loading { animation-delay: 0s; }
 @keyframes loadin { from { opacity: 0; } to { opacity: 1; } }
 .confetti-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 100; }
 

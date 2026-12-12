@@ -3,7 +3,7 @@
 // per sum, the tests and diplomas, and the settings of the tests, their
 // prizes and the diplomas.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Avatar, Loading, StarCount, TopBar, formatDate } from '../components/common'
+import { Avatar, Loading, StarCount, TopBar, formatDate, useWaiting } from '../components/common'
 import { Clock, Gift } from '../components/Icons'
 import { storyByKey } from '../exercises/tafels/heks/stories'
 import { parseItem } from '../exercises/tafels/questions'
@@ -613,12 +613,12 @@ function RoundTable({ title, rounds, toets }: { title: string; rounds: Round[]; 
 function ToetsSettingsCard() {
   const [toetsen, setToetsen] = useState<ToetsInfo[] | null>(null)
   const [kinds, setKinds] = useState<DiplomaKind[] | null>(null)
-  const reload = () => {
-    api.toetsen().then(setToetsen).catch(() => {})
-    api.diplomas().then((d) => setKinds(d.kinds)).catch(() => {})
-  }
-  useEffect(() => { reload() }, [])
-  if (!toetsen) return null
+  // Both answers first, so the diplomas do not show up a moment later.
+  const [loaded, setLoaded] = useState(false)
+  const reload = () => Promise.allSettled([api.toetsen().then(setToetsen), api.diplomas().then((d) => setKinds(d.kinds))])
+  useEffect(() => { reload().then(() => setLoaded(true)) }, [])
+  useWaiting(!loaded)
+  if (!loaded || !toetsen) return null
   return (
     <>
       <h2 className="section-title">Toetsen en cadeaus</h2>

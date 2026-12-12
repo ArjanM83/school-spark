@@ -7,7 +7,7 @@
 //   heks   Heksenbos: a story in chapters; every chapter is a page of the
 //          story and then a few sums. A wrong sum comes back as in reis.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, TopBar, useUnicorn } from '../../components/common'
+import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, TopBar, useUnicorn, useWaiting } from '../../components/common'
 import { Unicorn } from '../../components/Unicorn'
 import { Clock, Rainbow } from '../../components/Icons'
 import { api, points, secs, type FinishResult, type Player, type Progress } from '../../lib/api'
@@ -32,15 +32,18 @@ type NextStory = { title: string; start: () => void }
 type PlayProps = { player: Player; mode: string; onPlayer: (p: Player) => void; story?: Story; nextStory?: NextStory }
 
 export function TafelsPlay({ player, mode, onPlayer, story, nextStory }: PlayProps) {
+  // A round starts with the progress of that moment. "Nog een keer" asks
+  // for it again and keeps the result in view until it is there.
   const [run, setRun] = useState(0)
-  const [progress, setProgress] = useState<Progress | null>(null)
+  const [round, setRound] = useState<{ run: number; progress: Progress } | null>(null)
   useEffect(() => {
-    api.progress(player.id, 'tafels').then(setProgress).catch(() =>
-      setProgress({ player, exercise: 'tafels', cells: [], tricky: [], answers: 0, correct: 0, days: [], best: {}, recent_rounds: [], levels: {}, toetsen: {}, diplomas: {}, stories: {} }),
-    )
+    api.progress(player.id, 'tafels').catch((): Progress =>
+      ({ player, exercise: 'tafels', cells: [], tricky: [], answers: 0, correct: 0, days: [], best: {}, recent_rounds: [], levels: {}, toetsen: {}, diplomas: {}, stories: {} }),
+    ).then((progress) => setRound({ run, progress }))
   }, [player.id, run]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!progress) return null
-  return <Round key={run} player={player} mode={mode} story={story} nextStory={nextStory} progress={progress} onPlayer={onPlayer} again={() => { setProgress(null); setRun(run + 1) }} />
+  useWaiting(!round)
+  if (!round) return null
+  return <Round key={round.run} player={player} mode={mode} story={story} nextStory={nextStory} progress={round.progress} onPlayer={onPlayer} again={() => setRun(run + 1)} />
 }
 
 function Round({ player, mode, progress, onPlayer, again, story, nextStory }: PlayProps & { progress: Progress; again: () => void }) {

@@ -6,10 +6,7 @@ export function useRoute(): string[] {
   const read = () => decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean)
   const [parts, setParts] = useState(read)
   useEffect(() => {
-    const on = () => {
-      setParts(read())
-      window.scrollTo(0, 0)
-    }
+    const on = () => setParts(read())
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])

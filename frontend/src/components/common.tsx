@@ -1,6 +1,6 @@
 // Shared building blocks: the sky, the top bar, stars, the number pad and
 // the dot groups that explain a times sum.
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { UnicornDef } from '../lib/api'
 import { setSoundOn, sfx, soundOn } from '../lib/sound'
 import { Unicorn } from './Unicorn'
@@ -167,7 +167,30 @@ export function Modal({ children, onClose }: { children: ReactNode; onClose?: ()
   )
 }
 
+// A page that waits for its data says so with useWaiting (or by drawing
+// <Loading />, which calls it). After a tap the app keeps the page it was
+// on in view until the next page stops waiting, so no empty page shows in
+// between (see Pages in App.tsx).
+export type Hold = { enter: () => void; leave: () => void }
+export const HoldContext = createContext<Hold | null>(null)
+
+export function useWaiting(on = true) {
+  const hold = useContext(HoldContext)
+  useLayoutEffect(() => {
+    if (!on || !hold) return
+    hold.enter()
+    return hold.leave
+  }, [on, hold])
+}
+
+// Waiting draws nothing; it only keeps the page back.
+export function Waiting() {
+  useWaiting()
+  return null
+}
+
 export function Loading() {
+  useWaiting()
   return (
     <div className="loading">
       <Unicorn size={90} className="bob" />

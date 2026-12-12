@@ -231,13 +231,28 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   return data as T
 }
 
+// The players the app has seen, by id: the start page reads them all, so a
+// player's pages open at once instead of asking for the player again.
+// Whoever changes a player (a round, the stable, the tables) puts the new
+// one here with remember.
+const known = new Map<number, Player>()
+export const knownPlayer = (id: number) => known.get(id)
+export function remember(p: Player): Player {
+  known.set(p.id, p)
+  return p
+}
+
 export const api = {
   session: () => call<{ title: string; version: string; version_date: string }>('GET', 'api/session'),
   catalog: () => call<Catalog>('GET', 'api/catalog'),
-  players: () => call<Player[]>('GET', 'api/players'),
-  player: (id: number) => call<Player>('GET', `api/players/${id}`),
-  createPlayer: (p: { name: string; groep: number; avatar?: string; role?: string; pin?: string }) => call<Player>('POST', 'api/players', p),
-  updatePlayer: (id: number, p: { name: string; groep: number; avatar: string; pin?: string }) => call<Player>('PUT', `api/players/${id}`, p),
+  players: () => call<Player[]>('GET', 'api/players').then((list) => {
+    known.clear()
+    list.forEach(remember)
+    return list
+  }),
+  player: (id: number) => call<Player>('GET', `api/players/${id}`).then(remember),
+  createPlayer: (p: { name: string; groep: number; avatar?: string; role?: string; pin?: string }) => call<Player>('POST', 'api/players', p).then(remember),
+  updatePlayer: (id: number, p: { name: string; groep: number; avatar: string; pin?: string }) => call<Player>('PUT', `api/players/${id}`, p).then(remember),
   unlock: (id: number, pin: string) => call<{ token: string }>('POST', `api/players/${id}/unlock`, { pin }),
   presence: (id: number, p: { view: string; detail: string; round_id: number }) => call<{ ok: boolean }>('PUT', `api/players/${id}/presence`, p),
   toetsen: () => call<ToetsInfo[]>('GET', 'api/toetsen'),
@@ -249,7 +264,7 @@ export const api = {
   setPrize: (key: string, form: FormData) => call<{ ok: boolean }>('PUT', `api/ouder/toetsen/${key}/prize`, form),
   deletePrize: (key: string) => call<{ ok: boolean }>('DELETE', `api/ouder/toetsen/${key}/prize`),
   setPrefs: (id: number, prefs: Prefs) => call<{ ok: boolean }>('PUT', `api/players/${id}/prefs`, prefs),
-  deletePlayer: (id: number) => call<{ ok: boolean }>('DELETE', `api/players/${id}`),
+  deletePlayer: (id: number) => call<{ ok: boolean }>('DELETE', `api/players/${id}`).then((r) => (known.delete(id), r)),
   progress: (id: number, exercise: string) => call<Progress>('GET', `api/players/${id}/progress?exercise=${exercise}`),
   startRound: (r: { player_id: number; exercise: string; mode: string; settings: unknown }) => call<Round>('POST', 'api/rounds', r),
   answer: (roundId: number, a: { item: string; given: string; ms: number }) => call<AnswerResult>('POST', `api/rounds/${roundId}/answers`, a),
