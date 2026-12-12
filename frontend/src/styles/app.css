@@ -441,7 +441,10 @@ p { margin: 0.4em 0; }
 .special-intro > b { font-size: 1.2em; display: block; margin-bottom: 4px; }
 .mine-badge { position: absolute; top: -12px; background: var(--pink); color: #fff; padding: 3px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 
-.loading { text-align: center; margin-top: 80px; font-size: 22px; color: var(--ink-2); }
+/* The loading sign stays away for the first half second: a page that loads
+   fast should not flash it. */
+.loading { text-align: center; margin-top: 80px; font-size: 22px; color: var(--ink-2); animation: loadin .25s ease .5s both; }
+@keyframes loadin { from { opacity: 0; } to { opacity: 1; } }
 .confetti-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 100; }
 
 /* ---- parent profile, pin --------------------------------------------- */

@@ -29,6 +29,9 @@ export function Ouder({ player }: { player: Player }) {
   const [live, setLive] = useState<LivePlayer[] | null>(null)
   const [kid, setKid] = useState<number | null>(null)
   const [error, setError] = useState('')
+  // The settings wait for the insights above them, so they do not show up
+  // first and jump down a moment later.
+  const [insReady, setInsReady] = useState(false)
   useEffect(() => {
     let alive = true
     const load = () =>
@@ -62,8 +65,8 @@ export function Ouder({ player }: { player: Player }) {
               ))}
             </div>
           )}
-          {kid && <KidInsights id={kid} live={live.find((l) => l.player.id === kid)} />}
-          <ToetsSettingsCard />
+          {kid && <KidInsights id={kid} live={live.find((l) => l.player.id === kid)} onReady={() => setInsReady(true)} />}
+          <div hidden={!!kid && !insReady}><ToetsSettingsCard /></div>
         </>
       )}
     </div>
@@ -129,12 +132,13 @@ function LiveCard({ l }: { l: LivePlayer }) {
 
 // ---- insights ---------------------------------------------------------------
 
-function KidInsights({ id, live }: { id: number; live?: LivePlayer }) {
+function KidInsights({ id, live, onReady }: { id: number; live?: LivePlayer; onReady: () => void }) {
   const [ins, setIns] = useState<Insights | null>(null)
   const answers = live?.answers.length ?? 0
   const roundId = live?.round?.id ?? 0
   useEffect(() => {
-    api.insights(id).then(setIns).catch(() => {})
+    api.insights(id).then(setIns).catch(() => {}).finally(onReady)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, answers, roundId])
   if (!ins) return <Loading />
   if (ins.total.answers === 0) return <div className="card muted">{ins.player.name} heeft nog niet geoefend.</div>

@@ -2,7 +2,7 @@
 // stories, as a wide card of its own), and below that the road to
 // the tests: per table a tafeldiploma and a sneldiploma, then the test.
 import { useEffect, useRef, useState } from 'react'
-import { StarCount, TopBar } from '../../components/common'
+import { Loading, StarCount, TopBar } from '../../components/common'
 import { Gift, Lock, MapIcon } from '../../components/Icons'
 import { api, secs, type Player, type Progress, type ToetsInfo } from '../../lib/api'
 import { go } from '../../lib/router'
@@ -24,9 +24,14 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
   const [toetsen, setToetsen] = useState<ToetsInfo[]>([])
   const saveTimer = useRef<number | undefined>(undefined)
 
+  // The page waits for both answers, so it is drawn once: no cards that
+  // change and no diplomas that show up a moment later.
+  const [ready, setReady] = useState(false)
   useEffect(() => {
-    api.progress(player.id, 'tafels').then(setProgress).catch(() => {})
-    api.toetsen().then(setToetsen).catch(() => {})
+    Promise.allSettled([
+      api.progress(player.id, 'tafels').then(setProgress),
+      api.toetsen().then(setToetsen),
+    ]).then(() => setReady(true))
   }, [player.id])
 
   const update = (next: number[]) => {
@@ -52,6 +57,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
     go(`p/${player.id}/rekenen/tafels/spel/${mode}`)
   }
 
+  if (!ready) return <Loading />
   return (
     <div className="page">
       <TopBar back={() => go(`p/${player.id}/rekenen`)} title="Keersommen" right={<StarCount n={player.stars} />} />
