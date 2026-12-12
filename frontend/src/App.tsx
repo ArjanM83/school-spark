@@ -28,7 +28,6 @@ import { HeksPage } from './exercises/tafels/heks/Heks'
 import { ToetsPage } from './exercises/tafels/Toets'
 import type { SubjectKey } from './exercises/registry'
 import { api, auth, knownPlayer, remember, type Player, type UnicornDef } from './lib/api'
-import { dbg } from './lib/debug' // TEMPORARY
 import { clearPresence, setPresence } from './lib/presence'
 import { go, useRoute } from './lib/router'
 import { Ouder } from './pages/Ouder'
@@ -79,7 +78,6 @@ function Pages({ route, wait }: { route: string[]; wait: boolean }) {
   const waiting = shown?.key !== key
   // A page that was left before it was ready may still report: ignore it.
   const show = (k: string, r: string[], late: boolean) => {
-    dbg(`show '${k}' late=${late} current='${current.current}'`)
     if (current.current === k) setShown((s) => (s?.key === k ? s : { key: k, route: r, late }))
   }
   useEffect(() => {
@@ -122,11 +120,8 @@ function Layer({ route, visible, late, wait, onReady }: { route: string[]; visib
   }), [])
   // Runs after the effects of the page itself, so the count is complete.
   useLayoutEffect(() => {
-    const k = route.join('/')
-    dbg(`layer mount '${k}' visible=${visible} waiting=${count.current}`)
     if (count.current === 0) ready.current?.()
-    return () => dbg(`layer unmount '${k}'`)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
   // A field that asks for the cursor could not take it while out of sight.
   useLayoutEffect(() => {
     if (visible) box.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
@@ -191,10 +186,6 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
     window.addEventListener('auth-lost', on)
     return () => window.removeEventListener('auth-lost', on)
   }, [])
-  useEffect(() => {
-    dbg(`playerroutes mount id=${id} known=${!!knownPlayer(id)} locked=${knownPlayer(id)?.locked} token=${auth.has(id)}`)
-    return () => dbg(`playerroutes unmount id=${id}`)
-  }, [id])
   const view = viewName(rest)
   useEffect(() => {
     if (player && player.role !== 'ouder') setPresence(id, view)

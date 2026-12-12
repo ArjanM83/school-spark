@@ -165,6 +165,15 @@ and a page is drawn once, complete. What to keep in mind:
   page; that looked like flashing). `pop-in` is only for something that is
   won or revealed: a diploma, a prize. The lines of a Heksenbos story still
   come in one by one, as the story is told.
+- **Change the route with `go()` only** (`lib/router.ts`), never with
+  `location.hash = ...` or a link to `#/...`. `go()` uses
+  `history.pushState`. Setting the hash is a navigation for the browser,
+  and an iPhone with the app on its home screen (plain http) answered
+  every such navigation by loading the whole page again about 70 ms
+  later: the new page, an empty page, the new page once more, on every
+  tap, and a pin profile asking for its pin at every step. Desktop
+  browsers and WebKit on Linux do not show this; it was found by letting
+  the phone report its page loads to the server's log.
 - Scrolling to the top happens at the swap (`Pages`), not on the hash
   change. An input with `autoFocus` also needs `data-autofocus`: it could
   not take the cursor while out of sight.

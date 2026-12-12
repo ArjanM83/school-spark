@@ -1,8 +1,6 @@
 // Small sounds made in the browser with the Web Audio API: no sound files.
 // The speaker button in the top bar turns them off (kept in localStorage).
 
-import { dbg } from './debug' // TEMPORARY
-
 let ctx: AudioContext | null = null
 const KEY = 'am-basisschool-sound'
 
@@ -20,11 +18,7 @@ function audio(): AudioContext | null {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     if (!AC) return null
     ctx = new AC()
-    dbg(`audio new state=${ctx.state}`)
-    const c = ctx
-    c.onstatechange = () => dbg(`audio state ${c.state}`)
   }
-  if (ctx.state !== 'running') dbg(`audio resume from ${ctx.state}`)
   if (ctx.state === 'suspended') ctx.resume()
   return ctx
 }
