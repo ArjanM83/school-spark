@@ -23,15 +23,22 @@ with a unicorn theme:
   page of the story (a drawing, a few short lines, the task) and then 3
   or 4 sums of the chosen tables; 16 right answers finish the story, a
   wrong sum comes back later as in the Regenboogreis, and the stars count
-  as there. The stories (text, with `{naam}` and `{eenhoorn}` for the
-  player and the unicorn), the drawings and the task icons are frontend
-  only (`exercises/tafels/heks/`: `stories.ts`, `Scenes.tsx`, `Story.tsx`,
-  `Heks.tsx`); the round logic is `Play.tsx` with a `story`. The server
+  as there. There are twenty stories. The stories (text, with `{naam}`
+  and `{eenhoorn}` for the player and the unicorn), the drawings and the
+  task icons are frontend only (`exercises/tafels/heks/`): `stories.ts`
+  holds the types and joins `book1.ts` (stories 1 to 6), `book2.ts` (7 to
+  13) and `book3.ts` (14 to 20); the drawings are `scenes1.tsx`,
+  `scenes2.tsx` and `scenes3.tsx`, built from the parts in `Parts.tsx`
+  and `PartsMore.tsx`; `Scenes.tsx` joins them and holds the task icons;
+  `Story.tsx` and `Heks.tsx` are the pages. The round logic is `Play.tsx`
+  with a `story`. The server
   keeps the story key in the round's settings (`{"story": "sterren"}`,
   checked by `game.StoryKey`) and reports per story how often it was
   finished (`Progress.Stories`). A story opens when the one before it was
   played to the end (`storyOpen`; a parent may play them all; this lock is
-  in the frontend only). Never rename a story key. In a drawing the bottom
+  in the frontend only), so a later story may bring back characters of
+  an earlier one (the last story does). Never rename a story key. The
+  text never says he or she about the player or the unicorn. In a drawing the bottom
   left corner stays empty: the player's unicorn stands there;
 - points per answer (10, plus a speed bonus, plus a streak bonus), 0 to 3
   stars per finished round, personal records;
@@ -58,7 +65,7 @@ with a unicorn theme:
   that test** (`game.Toets.Need`, checked in `store.StartRound`; until
   then the game shows the test with a lock and "2 van de 6
   sneldiploma's"). A parent profile is never locked out, and neither is a
-  child that passed the test before. The tables are shown easy to hard
+  child that passed the test before. The tables are shown in the order 1 to 10
   (`game.DiplomaPath`); the child picks freely. `ExamRound` in
   `Toets.tsx` plays tests and diplomas alike;
 - a **parent profile** (`role = 'ouder'`, with a pin): plays every game on
@@ -118,7 +125,7 @@ frontend/src/
   App.tsx               hash routes
   exercises/registry.ts the curriculum: subjects, exercises per groep, default tables
   exercises/tafels/     Setup (tables + game + the road to the tests), Play (a round + result),
-                        heks/ (the stories of the Heksenbos and their drawings),
+                        heks/ (the twenty stories of the Heksenbos and their drawings),
                         Toets (tests, ExamRound), Diploma (diplomas per table), Kaart, questions
   pages/                Players (start + form), PlayerHome (subjects, exercises),
                         Scoreboard, Stable

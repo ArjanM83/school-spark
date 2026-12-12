@@ -760,6 +760,9 @@ p { margin: 0.4em 0; }
 @keyframes hxrise { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(40px, -90px) scale(1.2) rotate(120deg); opacity: 0; } }
 .hx-flash { animation: hxflash 2.4s steps(1) infinite; }
 @keyframes hxflash { 0%, 60%, 68%, 100% { opacity: 1; } 62%, 66% { opacity: .15; } }
+.hx-spin { animation: hxspin 9s linear infinite; transform-box: fill-box; transform-origin: center; }
+.hx-spin.rev { animation-direction: reverse; }
+@keyframes hxspin { to { transform: rotate(360deg); } }
 
 /* A page of the story. */
 .hx-story { background: #1d1442; border: 3px solid #4a3a8a; border-radius: 32px; overflow: hidden; color: #f3ecff; box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 0 0 6px rgba(155,107,255,.15); margin-bottom: 20px;

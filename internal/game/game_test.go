@@ -114,7 +114,7 @@ func TestToetsSums(t *testing.T) {
 	if len(g5) != 60 || focus != 40 {
 		t.Fatalf("toets5: %d sums, %d focus", len(g5), focus)
 	}
-	if n4, n5 := Toetsen["toets4"].Need(), Toetsen["toets5"].Need(); fmt.Sprint(n4) != "[1 10 2 5 3 4]" || len(n5) != 10 {
+	if n4, n5 := Toetsen["toets4"].Need(), Toetsen["toets5"].Need(); fmt.Sprint(n4) != "[1 2 3 4 5 10]" || len(n5) != 10 {
 		t.Fatalf("need: %v %v", n4, n5)
 	}
 	for i := 0; i < 50; i++ {

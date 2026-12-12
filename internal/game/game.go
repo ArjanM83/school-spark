@@ -175,9 +175,10 @@ var Diplomas = map[string]Diploma{
 // DiplomaKeys is the order in which the diplomas of a table are earned.
 var DiplomaKeys = []string{"diploma", "sneldiploma"}
 
-// DiplomaPath is the order in which the tables are shown, easy to hard.
-// The child is free to pick any of them.
-var DiplomaPath = []int{1, 10, 2, 5, 3, 4, 6, 7, 8, 9}
+// DiplomaPath is the order in which the tables are shown: simply 1 to 10,
+// so two columns read 1 2, 3 4, 5 10. (An order easy to hard, 1 10 2 5 3 4,
+// looked odd to a child.) The child is free to pick any of them.
+var DiplomaPath = []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
 
 // IsDiploma reports whether a mode is a diploma of one table.
 func IsDiploma(mode string) bool { _, ok := Diplomas[mode]; return ok }
