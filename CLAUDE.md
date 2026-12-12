@@ -14,6 +14,12 @@ Today there is one exercise: **keersommen** (multiplication tables 1 to 10)
 with a unicorn theme:
 
 - choose which tables to practise (remembered per player);
+- the next sum of a game is picked in two steps (`makePicker` in
+  `questions.ts`): first a table, then a sum of that table. A table whose
+  sums still need work comes up more often than a mastered one, but only a
+  little (`FOCUS`: of two tables the weakest gets 50 to about 70 percent,
+  so a mastered table stays in); within a table the tricky and new sums
+  come up more often (`WEIGHT` per mastery level);
 - three short games: **Regenboogreis** (15 right answers to reach the castle; a
   wrong sum comes back once a little later), **Sterrenjacht** (one minute, as
   many as possible) and **Lastige sommen** (10 sums from the player's tricky
