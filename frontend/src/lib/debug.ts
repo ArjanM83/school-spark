@@ -35,6 +35,7 @@ export function startDebug() {
     target.addEventListener(name, (e) => dbg(`event ${name} ${text(e)}`), true)
   on(window, 'hashchange', () => location.hash)
   on(window, 'popstate')
+  on(window, 'route', () => location.hash)
   on(window, 'pageshow', (e) => `persisted=${(e as PageTransitionEvent).persisted}`)
   on(window, 'pagehide', (e) => `persisted=${(e as PageTransitionEvent).persisted}`)
   on(document, 'visibilitychange', () => document.visibilityState)
