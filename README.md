@@ -111,3 +111,7 @@ builds, recreates the container and waits until it is healthy.
   empty container.
 - Switching between the two is safe with `deploy.sh`: it carries the data
   across.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
