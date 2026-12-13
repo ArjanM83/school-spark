@@ -82,7 +82,7 @@ export type Progress = {
   toetsen: Record<string, ToetsStand>
   // per diploma mode ("diploma", "sneldiploma") and per table ("3")
   diplomas: Record<string, Record<string, DiplomaStand>>
-  // per story of the Heksenbos (mode "heks") that the player finished
+  // per story (of the modes "heks", "elf" and "eenhoorn") that the player finished
   stories: Record<string, StoryStand>
 }
 

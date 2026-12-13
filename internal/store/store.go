@@ -560,7 +560,7 @@ func (s *Store) StartRound(playerID int64, exercise, mode string, settings json.
 			}
 		}
 		settings, _ = json.Marshal(ToetsSettings{Table: in.Table, Sums: game.DiplomaSums(in.Table, rnd), LimitMS: d.LimitMS, MaxMistakes: d.MaxMistakes})
-	case mode == game.StoryMode:
+	case game.IsStory(mode):
 		var in struct {
 			Story string `json:"story"`
 		}
@@ -695,18 +695,21 @@ func (s *Store) FinishRound(roundID int64) (FinishResult, error) {
 	}
 	var res FinishResult
 	if r.Finished == nil {
-		rows, err := s.db.Query(`SELECT correct, points FROM answers WHERE round_id = ? ORDER BY id`, roundID)
+		rows, err := s.db.Query(`SELECT correct, points, ms FROM answers WHERE round_id = ? ORDER BY id`, roundID)
 		if err != nil {
 			return res, err
 		}
 		streak := 0
+		var totalMS int64
 		for rows.Next() {
 			var c bool
 			var p int
-			if err := rows.Scan(&c, &p); err != nil {
+			var ms int64
+			if err := rows.Scan(&c, &p, &ms); err != nil {
 				rows.Close()
 				return res, err
 			}
+			totalMS += ms
 			r.Score += p
 			if c {
 				r.Correct++
@@ -727,6 +730,10 @@ func (s *Store) FinishRound(roundID int64) (FinishResult, error) {
 			r.Passed = &ok
 			passed = ok
 			r.Stars = game.ToetsStars(ok, r.Correct, len(ts.Sums))
+		}
+		// A perfect round earns the superster on top of its three stars.
+		if n := int64(r.Correct + r.Mistakes); n > 0 && game.Super(r.Mode, r.Stars, r.Correct, r.Mistakes, totalMS/n) {
+			r.Stars = game.MaxStars
 		}
 		started, _ := time.ParseInLocation(app.TimeFormat, r.Started, app.Location())
 		r.DurationMS = app.Now().Sub(started).Milliseconds()

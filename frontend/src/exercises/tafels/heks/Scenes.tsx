@@ -1,16 +1,20 @@
-// The drawings of the Heksenbos: one scene per chapter, built from a small
+// The drawings of the stories: one scene per chapter, built from a small
 // set of parts (Parts.tsx, PartsMore.tsx), and the small task icons. All
-// SVG, like the rest of the app. The scenes themselves are in scenes1.tsx
-// (stories 1 to 6), scenes2.tsx (7 to 13) and scenes3.tsx (14 to 20).
+// SVG, like the rest of the app. The scenes of the Heksenbos are in
+// scenes1.tsx (stories 1 to 6), scenes2.tsx (7 to 13) and scenes3.tsx (14
+// to 20); those of the Elfendorp and the Eenhoornvallei, with their task
+// icons, in ../elf/scenes.tsx and ../eenhoorn/scenes.tsx.
 import type { ReactNode } from 'react'
 import { Bat, Bolt, Book, Bottle, Broom, Candle, Flame, Hat, Lock, Mushroom, Raven, Star, Thorns, Web } from './Parts'
 import { Bell, Berry, Egg, Frog, Gear, Ghost, GingerMan, Hoop, Key, Lolly, Monster, Pillow, Shell, Snail, Vonkje } from './PartsMore'
 import { SCENES1 } from './scenes1'
 import { SCENES2 } from './scenes2'
 import { SCENES3 } from './scenes3'
+import { ICONS_ELF, SCENES_ELF } from '../elf/scenes'
+import { ICONS_EENHOORN, SCENES_EENHOORN } from '../eenhoorn/scenes'
 import type { Icon1, Icon2, SceneKey, TaskIcon } from './stories'
 
-const SCENES: Record<SceneKey, () => ReactNode> = { ...SCENES1, ...SCENES2, ...SCENES3 }
+const SCENES: Record<SceneKey, () => ReactNode> = { ...SCENES1, ...SCENES2, ...SCENES3, ...SCENES_ELF, ...SCENES_EENHOORN }
 
 export function Scene({ k, className }: { k: SceneKey; className?: string }) {
   return (
@@ -100,7 +104,7 @@ const ICONS2: Record<Icon2, () => ReactNode> = {
   tralie: () => <g stroke="#d9d2ff" strokeWidth="4" strokeLinecap="round"><path d="M-12 -16 V16 M0 -16 V16 M12 -16 V16 M-18 -16 H18 M-18 16 H18" /><path d="M0 -4 q-6 4 0 8" stroke="#ff8a2b" /></g>,
 }
 
-const ICONS: Record<TaskIcon, () => ReactNode> = { ...ICONS1, ...ICONS2 }
+const ICONS: Record<TaskIcon, () => ReactNode> = { ...ICONS1, ...ICONS2, ...ICONS_ELF, ...ICONS_EENHOORN }
 
 export function TaskIconSvg({ k, size = 46 }: { k: TaskIcon; size?: number }) {
   return (

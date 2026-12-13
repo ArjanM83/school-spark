@@ -50,7 +50,7 @@ Moved out of `CLAUDE.md` on 2026-12-09.
 | `GET /api/players/{id}/progress?exercise=tafels` | mastery per item, tricky list, days, best per mode, recent rounds, diplomas per table (with `practise_left`: right answers to sums of that table still needed in a game before the next sneldiploma attempt), per test whether it is still locked, per story of the Heksenbos how often it was finished |
 | `POST /api/rounds` | start a round `{player_id, exercise, mode, settings}` |
 | `POST /api/rounds/{id}/answers` | `{item, given, ms}`; the server checks and scores |
-| `POST /api/rounds/{id}/finish` | totals, stars, record, new unicorns; after a failed diploma `practise_left` |
+| `POST /api/rounds/{id}/finish` | totals, stars (0 to 3, and 4 for a perfect round: the superster), record, new unicorns; after a failed diploma `practise_left` |
 | `GET /api/scoreboard?exercise=tafels` | top 10 per mode, totals per player (children only) |
 | `POST /api/players/{id}/unlock` | `{pin}` → `{token}`; the GUI sends it as `X-Token` and keeps it in sessionStorage (kept on a reload, gone when the tab closes); after a server restart or 12 hours the server answers 403 `pincode nodig` and the GUI asks the pin again |
 | `PUT /api/players/{id}/presence` | `{view, detail, round_id}`: where a child is, for the live view (memory only) |

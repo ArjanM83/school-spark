@@ -222,7 +222,8 @@ func TestToetsAndParent(t *testing.T) {
 		}
 		return res.Round
 	}
-	if r := play(kid, -1, -1); r.Passed == nil || !*r.Passed || r.Stars != 3 || r.Correct != 60 || r.AvgMS != 1500 {
+	// Passed without a mistake at 1.5 s per sum: three stars and the superster.
+	if r := play(kid, -1, -1); r.Passed == nil || !*r.Passed || r.Stars != 4 || r.Correct != 60 || r.AvgMS != 1500 {
 		t.Fatalf("perfect toets: %+v", r)
 	}
 	if r := play(kid, -1, 10); r.Passed == nil || *r.Passed || r.Correct != 10 || r.Mistakes != 1 {
@@ -281,24 +282,36 @@ func TestStories(t *testing.T) {
 			t.Fatalf("story round with settings %s started", bad)
 		}
 	}
-	play := func(story string, wrong int) {
-		r, err := st.StartRound(p.ID, "tafels", "heks", json.RawMessage(`{"tables":[2],"story":"`+story+`"}`))
+	play := func(mode, story string, wrong int, ms int64) int {
+		r, err := st.StartRound(p.ID, "tafels", mode, json.RawMessage(`{"tables":[2],"story":"`+story+`"}`))
 		if err != nil {
 			t.Fatal(err)
 		}
 		for i := 0; i < wrong; i++ {
-			st.Answer(r.ID, "4x2", "9", 2000)
+			st.Answer(r.ID, "4x2", "9", ms)
 		}
 		for i := 0; i < 16; i++ {
-			st.Answer(r.ID, "3x2", "6", 2000)
+			st.Answer(r.ID, "3x2", "6", ms)
 		}
-		if _, err := st.FinishRound(r.ID); err != nil {
+		res, err := st.FinishRound(r.ID)
+		if err != nil {
 			t.Fatal(err)
 		}
+		return res.Round.Stars
 	}
-	play("sterren", 3)
-	play("sterren", 0)
-	play("drank", 6)
+	play("heks", "sterren", 3, 2000)
+	// Without a mistake but slow: three stars. Fast as well: the superster.
+	if got := play("heks", "sterren", 0, 5000); got != 3 {
+		t.Fatalf("slow round without mistakes: %d stars", got)
+	}
+	play("heks", "drank", 6, 2000)
+	// The other story lines are modes of their own.
+	if got := play("elf", "elf-brief", 0, 2000); got != 4 {
+		t.Fatalf("perfect round: %d stars", got)
+	}
+	if got := play("eenhoorn", "eh-regenboog", 1, 2000); got != 3 {
+		t.Fatalf("fast round with a mistake: %d stars", got)
+	}
 	// A round that was stopped halfway does not count.
 	if _, err := st.StartRound(p.ID, "tafels", "heks", json.RawMessage(`{"story":"kooi"}`)); err != nil {
 		t.Fatal(err)
@@ -307,8 +320,14 @@ func TestStories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(prog.Stories) != 2 || prog.Stories["sterren"].Finished != 2 || prog.Stories["sterren"].BestStars != 3 || prog.Stories["drank"].BestStars != 1 {
+	if len(prog.Stories) != 4 || prog.Stories["sterren"].Finished != 2 || prog.Stories["sterren"].BestStars != 3 || prog.Stories["drank"].BestStars != 1 {
 		t.Fatalf("stories: %+v", prog.Stories)
+	}
+	if prog.Stories["elf-brief"].BestStars != 4 || prog.Stories["eh-regenboog"].Finished != 1 || prog.Best["elf"] == 0 {
+		t.Fatalf("story lines: %+v %+v", prog.Stories, prog.Best)
+	}
+	if pl, _ := st.GetPlayer(p.ID); pl.Stars != 2+3+1+4+3 {
+		t.Fatalf("total stars: %d", pl.Stars)
 	}
 	if prog.Best["heks"] == 0 || prog.Stories["sterren"].BestScore != prog.Best["heks"] {
 		t.Fatalf("best: %+v %+v", prog.Best, prog.Stories)

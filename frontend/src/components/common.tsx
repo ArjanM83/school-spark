@@ -88,6 +88,24 @@ export function StarIcon({ size = 28, filled = true, className }: { size?: numbe
   )
 }
 
+// SuperStar is the fourth star of a perfect round: gold with a rim in the
+// colours of the rainbow, rays behind it and two glints.
+export function SuperStar({ size = 28, className }: { size?: number; className?: string }) {
+  return (
+    <svg className={`superstar ${className ?? ''}`} width={size} height={size} viewBox="-16 -16 32 32" aria-hidden>
+      <circle r="13" fill="url(#superglow)" />
+      <g className="ss-rays">
+        {Array.from({ length: 8 }, (_, i) => <path key={i} transform={`rotate(${i * 45})`} d="M-1.700 -10 L0 -15.500 L1.700 -10Z" fill="#ffc21f" />)}
+      </g>
+      <path d="M0 -9.500 L2.900 -3.500 L9.500 -2.700 L4.600 1.800 L5.900 8.300 L0 5 L-5.900 8.300 L-4.600 1.800 L-9.500 -2.700 L-2.900 -3.500Z"
+        fill="url(#supergrad)" stroke="url(#superrim)" strokeWidth="1.500" strokeLinejoin="round" />
+      <path d="M-4.300 -1.600 L-1.900 -2.300 L0 -6.300" stroke="#fff" strokeWidth="1.100" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity=".9" />
+      <path className="ss-glint" d="M8 -11.500 l.9 2.100 l2.100 .9 l-2.100 .9 l-.9 2.100 l-.9 -2.100 l-2.100 -.9 l2.100 -.9z" fill="#fff" />
+      <path className="ss-glint b" d="M-9.500 4.500 l.7 1.600 l1.600 .7 l-1.600 .7 l-.7 1.600 l-.7 -1.600 l-1.600 -.7 l1.600 -.7z" fill="#fff" />
+    </svg>
+  )
+}
+
 export function StarDefs() {
   return (
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
@@ -96,6 +114,20 @@ export function StarDefs() {
           <stop offset="0" stopColor="#fff09a" />
           <stop offset="1" stopColor="#ffbf1f" />
         </linearGradient>
+        <linearGradient id="supergrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fffbd6" />
+          <stop offset=".5" stopColor="#ffd21f" />
+          <stop offset="1" stopColor="#ff9a00" />
+        </linearGradient>
+        <linearGradient id="superrim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ff5fa8" />
+          <stop offset=".5" stopColor="#a77bff" />
+          <stop offset="1" stopColor="#3fa8ff" />
+        </linearGradient>
+        <radialGradient id="superglow">
+          <stop offset=".3" stopColor="#fff3a0" stopOpacity=".9" />
+          <stop offset="1" stopColor="#fff3a0" stopOpacity="0" />
+        </radialGradient>
       </defs>
     </svg>
   )

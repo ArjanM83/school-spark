@@ -24,30 +24,55 @@ with a unicorn theme:
   wrong sum comes back once a little later), **Sterrenjacht** (one minute, as
   many as possible) and **Lastige sommen** (10 sums from the player's tricky
   list);
-- the **Heksenbos** (mode `heks`, the wide dark card under the games):
-  stories about a witch, each a round of five chapters. A chapter is a
-  page of the story (a drawing, a few short lines, the task) and then 3
-  or 4 sums of the chosen tables; 16 right answers finish the story, a
-  wrong sum comes back later as in the Regenboogreis, and the stars count
-  as there. There are twenty stories. The stories (text, with `{naam}`
-  and `{eenhoorn}` for the player and the unicorn), the drawings and the
-  task icons are frontend only (`exercises/tafels/heks/`): `stories.ts`
-  holds the types and joins `book1.ts` (stories 1 to 6), `book2.ts` (7 to
-  13) and `book3.ts` (14 to 20); the drawings are `scenes1.tsx`,
-  `scenes2.tsx` and `scenes3.tsx`, built from the parts in `Parts.tsx`
-  and `PartsMore.tsx`; `Scenes.tsx` joins them and holds the task icons;
-  `Story.tsx` and `Heks.tsx` are the pages. The round logic is `Play.tsx`
-  with a `story`. The server
-  keeps the story key in the round's settings (`{"story": "sterren"}`,
-  checked by `game.StoryKey`) and reports per story how often it was
-  finished (`Progress.Stories`). A story opens when the one before it was
-  played to the end (`storyOpen`; a parent may play them all; this lock is
-  in the frontend only), so a later story may bring back characters of
-  an earlier one (the last story does). Never rename a story key. The
-  text never says he or she about the player or the unicorn. In a drawing the bottom
-  left corner stays empty: the player's unicorn stands there;
+- three **story worlds**, a card each under the games: the **Heksenbos**
+  (mode `heks`, witch stories), the **Elfendorp** (mode `elf`, the elves
+  of the Kerstman before Christmas) and the **Eenhoornvallei** (mode
+  `eenhoorn`, unicorns and the animals of the wood). A story is a round
+  of five chapters. A chapter is a page of the story (a drawing, a few
+  short lines, the task) and then 3 or 4 sums of the chosen tables; 16
+  right answers finish the story, a wrong sum comes back later as in the
+  Regenboogreis, and the stars count as there. The Heksenbos has twenty
+  stories, the other two six each. A world is an entry in `WORLDS`
+  (`exercises/tafels/heks/stories.ts`): its mode, titles, cover, theme (a
+  class next to `hx-page` that sets the `--hx-*` colours in `app.css`),
+  sounds and stories. The stories (text, with `{naam}` and `{eenhoorn}`
+  for the player and the unicorn), the drawings and the task icons are
+  frontend only. Heksenbos (`exercises/tafels/heks/`): `book1.ts`
+  (stories 1 to 6), `book2.ts` (7 to 13) and `book3.ts` (14 to 20), the
+  drawings `scenes1.tsx`, `scenes2.tsx` and `scenes3.tsx`, built from the
+  parts in `Parts.tsx` and `PartsMore.tsx`. Elfendorp
+  (`exercises/tafels/elf/`) and Eenhoornvallei
+  (`exercises/tafels/eenhoorn/`): each `book.ts`, `scenes.tsx` (scenes
+  and task icons) and `Parts.tsx`; they borrow parts from each other and
+  from the Heksenbos. `heks/stories.ts` holds the types and the worlds,
+  `heks/Scenes.tsx` joins all drawings and icons, `heks/Story.tsx` is a
+  page of a story and `heks/Heks.tsx` (`StoryWorldPage`) the list of a
+  world. The round logic is `Play.tsx` with a `story`. The server knows
+  the story modes (`game.StoryModes`), keeps the story key in the
+  round's settings (`{"story": "sterren"}`, checked by `game.StoryKey`)
+  and reports per story how often it was finished (`Progress.Stories`,
+  over all worlds, so a key is unique over all worlds). A story opens
+  when the one before it in its world was played to the end
+  (`storyOpen`; a parent may play them all; this lock is in the frontend
+  only), so a later story may bring back characters of an earlier one
+  (the last story of every world does). Never rename a story key. The
+  text never says he or she about the player or the unicorn. In a
+  drawing the bottom left corner stays empty: the player's unicorn
+  stands there. An element with `hx-twinkle` (or another class that
+  animates `transform`) gets its place from a group around it, not from
+  its own `transform` attribute;
 - points per answer (10, plus a speed bonus, plus a streak bonus), 0 to 3
-  stars per finished round, personal records;
+  stars per finished round, personal records. **Three stars are the full
+  score; a perfect round earns a fourth one on top, the superster**
+  (`game.Super`, `stars = 4`): three stars (a test or diploma: passed),
+  no mistake at all and on average at most 3 seconds per sum
+  (`game.SuperMS`, compared in tenths as the result shows it), or 20
+  right answers without a mistake in a Sterrenjacht (`game.SuperJacht`).
+  The game never shows an empty fourth star: the result, the story
+  cards, the diplomas and the scoreboard show three stars, and the
+  superster (`SuperStar` in `common.tsx`) only when it was earned. It
+  counts as a star for the unicorns. Rounds from before this rule keep
+  their stars;
 - stars unlock collectible unicorns (the "stal"); the player picks one as
   avatar;
 - a scoreboard (stars per player, top 10 per game);
@@ -143,7 +168,8 @@ frontend/src/
   App.tsx               hash routes
   exercises/registry.ts the curriculum: subjects, exercises per groep, default tables
   exercises/tafels/     Setup (tables + game + the road to the tests), Play (a round + result),
-                        heks/ (the twenty stories of the Heksenbos and their drawings),
+                        heks/ (the story worlds, the stories of the Heksenbos and their drawings),
+                        elf/ and eenhoorn/ (the stories and drawings of the other two worlds),
                         Toets (tests, ExamRound), Diploma (diplomas per table), Kaart, questions
   pages/                Players (start + form), PlayerHome (subjects, exercises),
                         Scoreboard, Stable
@@ -175,7 +201,7 @@ and a page is drawn once, complete. What to keep in mind:
 - A page is drawn at once, all of it: no cards that come in one after
   another (no `pop-in` with an `animationDelay` on the cards of a menu
   page; that looked like flashing). `pop-in` is only for something that is
-  won or revealed: a diploma, a prize. The lines of a Heksenbos story still
+  won or revealed: a diploma, a prize. The lines of a story still
   come in one by one, as the story is told.
 - **Change the route with `go()` only** (`lib/router.ts`), never with
   `location.hash = ...` or a link to `#/...`. `go()` uses
@@ -199,7 +225,7 @@ and a page is drawn once, complete. What to keep in mind:
 3. Add a folder under `frontend/src/exercises/<key>/` with its pages and a
    route in `App.tsx`. Rounds, answers, points, stars, unicorns, the
    scoreboard and mastery work per exercise key without changes; the
-   modes (`reis`, `jacht`, `lastig`, `heks`) are generic too.
+   modes (`reis`, `jacht`, `lastig` and the story modes) are generic too.
 
 ## Data and API
 

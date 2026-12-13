@@ -10,7 +10,7 @@
 //   #/p/<id>/rekenen/tafels              keersommen: tables and game
 //   #/p/<id>/rekenen/tafels/spel/<mode>  a round
 //   #/p/<id>/rekenen/tafels/spel/reis/<table>  a round with one table only (practice for a diploma)
-//   #/p/<id>/rekenen/tafels/spel/heks[/<story>]  Heksenbos: the stories, or one story
+//   #/p/<id>/rekenen/tafels/spel/<heks|elf|eenhoorn>[/<story>]  a story world: its stories, or one story
 //   #/p/<id>/rekenen/tafels/toets/<key>  a times-tables test
 //   #/p/<id>/rekenen/tafels/diploma/<table>/<mode>  a diploma of one table
 //   #/p/<id>/rekenen/tafels/kaart        tafelkaart
@@ -25,7 +25,8 @@ import { DiplomaPage } from './exercises/tafels/Diploma'
 import { TafelKaart } from './exercises/tafels/Kaart'
 import { TafelsPlay } from './exercises/tafels/Play'
 import { TafelsSetup } from './exercises/tafels/Setup'
-import { HeksPage } from './exercises/tafels/heks/Heks'
+import { StoryWorldPage } from './exercises/tafels/heks/Heks'
+import { worldOf } from './exercises/tafels/heks/stories'
 import { ToetsPage } from './exercises/tafels/Toets'
 import type { SubjectKey } from './exercises/registry'
 import { api, auth, knownPlayer, remember, type Player, type UnicornDef } from './lib/api'
@@ -160,7 +161,8 @@ function viewName(rest: (string | undefined)[]): string {
   if (c === 'stal') return 'Bekijkt de eenhoorns'
   if (c === 'bewerk') return 'Past het profiel aan'
   if (c === 'rekenen' && d === 'tafels') {
-    if (e === 'spel' && f === 'heks') return g ? 'Speelt Heksenbos' : 'Kiest een verhaal in het Heksenbos'
+    const world = e === 'spel' ? worldOf(f) : undefined
+    if (world) return g ? `Speelt ${world.name}` : `Kiest een verhaal: ${world.name}`
     if (e === 'spel') return `Speelt ${MODE_NAMES[f ?? ''] ?? 'een spel'}`
     if (e === 'toets') return `Doet de tafeltoets groep ${(f ?? '').replace('toets', '')}`
     if (e === 'diploma') return `Bij het ${g === 'sneldiploma' ? 'sneldiploma' : 'tafeldiploma'} van de tafel van ${f ?? ''}`
@@ -207,7 +209,8 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
   if (c === 'stal') return <Stable player={player} onPlayer={setPlayer} />
   if (c === 'ouder' && player.role === 'ouder') return <Ouder player={player} />
   if (c === 'rekenen' && d === 'tafels') {
-    if (e === 'spel' && f === 'heks') return <HeksPage player={player} storyKey={g} onPlayer={setPlayer} />
+    const world = e === 'spel' ? worldOf(f) : undefined
+    if (world) return <StoryWorldPage key={world.mode} player={player} world={world} storyKey={g} onPlayer={setPlayer} />
     if (e === 'spel' && f) return <TafelsPlay player={player} mode={f} onPlayer={setPlayer} table={Number(g) >= 1 && Number(g) <= 10 ? Number(g) : undefined} />
     if (e === 'toets' && f) return <ToetsPage player={player} toetsKey={f} onPlayer={setPlayer} />
     if (e === 'diploma' && f && g) return <DiplomaPage key={`${f}/${g}`} player={player} table={Number(f)} mode={g} onPlayer={setPlayer} />

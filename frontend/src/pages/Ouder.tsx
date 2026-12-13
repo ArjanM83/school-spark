@@ -3,20 +3,20 @@
 // per sum, the tests and diplomas, and the settings of the tests, their
 // prizes and the diplomas.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Avatar, Loading, StarCount, TopBar, formatDate, useWaiting } from '../components/common'
+import { Avatar, Loading, StarCount, SuperStar, TopBar, formatDate, useWaiting } from '../components/common'
 import { Clock, Gift } from '../components/Icons'
-import { storyByKey } from '../exercises/tafels/heks/stories'
+import { storyByKey, worldOf } from '../exercises/tafels/heks/stories'
 import { parseItem } from '../exercises/tafels/questions'
 import { api, klaarScore, secs, type DiplomaKind, type Insights, type ItemStat, type LivePlayer, type Player, type DayStat, type Round, type Stat, type ToetsInfo } from '../lib/api'
 import { go } from '../lib/router'
 
 const MODE_NAMES: Record<string, string> = {
-  reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', heks: 'Heksenbos', toets4: 'Toets groep 4', toets5: 'Toets groep 5',
+  reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', heks: 'Heksenbos', elf: 'Elfendorp', eenhoorn: 'Eenhoornvallei', toets4: 'Toets groep 4', toets5: 'Toets groep 5',
   diploma: 'Tafeldiploma', sneldiploma: 'Sneldiploma',
 }
 const isDiploma = (r: Round) => r.mode === 'diploma' || r.mode === 'sneldiploma'
 const tableOf = (r: Round) => (r.settings as { table?: number })?.table ?? 0
-const storyOf = (r: Round) => (r.mode === 'heks' ? storyByKey((r.settings as { story?: string })?.story) : undefined)
+const storyOf = (r: Round) => (worldOf(r.mode) ? storyByKey((r.settings as { story?: string })?.story) : undefined)
 // The name of a round; a diploma with its table, a story with its title.
 const roundName = (r: Round) => (MODE_NAMES[r.mode] ?? r.mode) + (isDiploma(r) && tableOf(r) ? ` tafel ${tableOf(r)}` : '') + (storyOf(r) ? `: ${storyOf(r)!.title}` : '')
 const LEVEL_NAMES: Record<string, string> = { super: 'Super', goed: 'Goed', oefenen: 'Oefenen', lastig: 'Lastig', nieuw: 'Nieuw' }
@@ -593,7 +593,7 @@ function RoundTable({ title, rounds, toets }: { title: string; rounds: Round[]; 
             {rounds.map((r) => (
               <tr key={r.id}>
                 <td>{formatDate(r.started)} {time(r.started)}</td>
-                <td>{roundName(r)}</td>
+                <td>{roundName(r)}{r.stars >= 4 && <span title="Superster: alles goed en supersnel"> <SuperStar size={22} /></span>}</td>
                 <td>{r.correct}</td>
                 <td>{r.mistakes}</td>
                 <td>{r.avg_ms ? secs(r.avg_ms) : '-'}</td>

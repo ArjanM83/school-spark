@@ -10,7 +10,7 @@
 // ExamRound, the round itself, also runs the diplomas: without a time
 // limit there is no clock and the answer is given with the OK key.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Avatar, Loading, Modal, NumPad, StarIcon, TopBar, formatDate } from '../../components/common'
+import { Avatar, Loading, Modal, NumPad, StarIcon, SuperStar, TopBar, formatDate } from '../../components/common'
 import { Clock, Gift, Lock, Rainbow } from '../../components/Icons'
 import { api, secs, type FinishResult, type Player, type Progress, type ToetsInfo, type ToetsSettings } from '../../lib/api'
 import { confetti } from '../../lib/confetti'
@@ -402,7 +402,8 @@ function ToetsResult({ player, toets, result, log, total, again, intro, back }: 
           <div className="dip-title">{toets.title.replace('Tafeltoets', 'Tafels')}</div>
           <div className="dip-name">{player.name}</div>
           <div className="dip-text">heeft alle {total} sommen {r.mistakes > 0 ? `op ${r.mistakes} na ` : ''}goed gemaakt, gemiddeld in {secs(r.avg_ms)} per som.</div>
-          <div className="dip-stars">{[0, 1, 2].map((i) => <StarIcon key={i} size={54} />)}</div>
+          <div className="dip-stars">{[0, 1, 2].map((i) => <StarIcon key={i} size={54} />)}{r.stars >= 4 && <SuperStar size={76} className="pop-in" />}</div>
+          {r.stars >= 4 && <div className="dip-super">Met de <b>superster</b>: alles goed én supersnel!</div>}
           <div className="dip-date">{today}</div>
         </div>
         {hasPrize && (

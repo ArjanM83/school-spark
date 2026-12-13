@@ -4,7 +4,7 @@
 // with a roomy time limit. With the sneldiploma of every table of a test,
 // the test opens (Toets.tsx). The round itself is ExamRound of Toets.tsx.
 import { useEffect, useState } from 'react'
-import { Avatar, Loading, StarIcon, TopBar, formatDate } from '../../components/common'
+import { Avatar, Loading, StarIcon, SuperStar, TopBar, formatDate } from '../../components/common'
 import { Bolt, Clock, Lock, Medal, Rainbow } from '../../components/Icons'
 import { api, secs, type DiplomaKind, type FinishResult, type Player, type Progress, type ToetsInfo } from '../../lib/api'
 import { confetti } from '../../lib/confetti'
@@ -208,7 +208,8 @@ function Passed({ player, table, kind, next, result, total, back }: {
           heeft {r.mistakes > 0 ? `${r.correct} van de ${total}` : `alle ${total}`} sommen goed gemaakt{kind.limit_ms > 0 ? `, gemiddeld in ${secs(r.avg_ms)} per som` : ''}.
         </div>
         <div className="dip-stamp"><DiplomaStamp mode={kind.key} size={84} /></div>
-        <div className="dip-stars">{[0, 1, 2].map((i) => <StarIcon key={i} size={44} />)}</div>
+        <div className="dip-stars">{[0, 1, 2].map((i) => <StarIcon key={i} size={44} />)}{r.stars >= 4 && <SuperStar size={64} className="pop-in" />}</div>
+        {r.stars >= 4 && <div className="dip-super">Met de <b>superster</b>: alles goed én supersnel!</div>}
         <div className="dip-date">{today}</div>
       </div>
       {next ? (

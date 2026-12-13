@@ -1,8 +1,9 @@
-// Keersommen: choose the tables and the game (with the Heksenbos, the
-// stories, as a wide card of its own), and below that the road to
-// the tests: per table a tafeldiploma and a sneldiploma, then the test.
+// Keersommen: choose the tables and the game, then the story worlds (the
+// Heksenbos, the Elfendorp, the Eenhoornvallei: a card each), and below
+// that the road to the tests: per table a tafeldiploma and a sneldiploma,
+// then the test.
 import { useEffect, useRef, useState } from 'react'
-import { Loading, StarCount, TopBar } from '../../components/common'
+import { Loading, StarCount, SuperStar, TopBar } from '../../components/common'
 import { Gift, Lock, MapIcon } from '../../components/Icons'
 import { api, secs, type Player, type Progress, type ToetsInfo } from '../../lib/api'
 import { go } from '../../lib/router'
@@ -10,7 +11,7 @@ import { sfx } from '../../lib/sound'
 import { defaultTables } from '../registry'
 import { DiplomaStamp, TABLE_COLORS, diplomaRoute, hasDiploma } from './Diploma'
 import { Scene } from './heks/Scenes'
-import { STORIES, heksRoute } from './heks/stories'
+import { WORLDS, storiesDone, storyRoute } from './heks/stories'
 import { trickyList } from './questions'
 
 export function tablesOf(player: Player): number[] {
@@ -50,7 +51,6 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
   const tricky = progress ? trickyList(tables, progress.tricky) : []
   const best = progress?.best ?? {}
   const none = tables.length === 0
-  const storiesDone = STORIES.filter((s) => progress?.stories?.[s.key]).length
   const start = (mode: string) => {
     if (none) return
     sfx.tap()
@@ -135,18 +135,31 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         </button>
       </div>
 
-      <button className="hx-banner" disabled={none} onClick={() => { if (!none) { sfx.spooky(); go(heksRoute(player.id)) } }}>
-        <span className="hx-banner-art"><Scene k="bezem" /></span>
-        <span className="hx-banner-text">
-          <span className="hx-banner-title">Het Heksenbos</span>
-          <span>Een spannend verhaal over heks Grimmelda. Na elk stukje verhaal maak je een paar sommen. Durf jij?</span>
-        </span>
-        <span className="hx-banner-foot">
-          {storiesDone > 0
-            ? <span className="mode-best">{storiesDone} van de {STORIES.length} verhalen uit</span>
-            : <span className="go-chip">Nieuw!</span>}
-        </span>
-      </button>
+      <div className="super-hint">
+        <SuperStar size={54} />
+        <span><b>De superster</b>Drie sterren is de hoogste score. Speel je een ronde helemaal perfect (alles goed en supersnel), dan krijg je er een gouden superster bij!</span>
+      </div>
+
+      <h2 className="section-title center">Of kies een verhaal</h2>
+      <div className="hx-worlds">
+        {WORLDS.map((w) => {
+          const done = storiesDone(progress, w)
+          return (
+            <button key={w.mode} className={`hx-banner ${w.theme}`} disabled={none} onClick={() => { if (!none) { w.page(); go(storyRoute(player.id, w.mode)) } }}>
+              <span className="hx-banner-art"><Scene k={w.cover} /></span>
+              <span className="hx-banner-text">
+                <span className="hx-banner-title">{w.title}</span>
+                <span>{w.banner}</span>
+              </span>
+              <span className="hx-banner-foot">
+                {done > 0
+                  ? <span className="mode-best">{done} van de {w.stories.length} verhalen uit</span>
+                  : <span className="go-chip">{w.mode === 'heks' ? `${w.stories.length} verhalen` : 'Nieuw!'}</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
 
       <h2 className="section-title center">Diploma's en toetsen</h2>
       {toetsen.map((t, ti) => {

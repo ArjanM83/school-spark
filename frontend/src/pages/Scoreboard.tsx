@@ -1,6 +1,6 @@
 // Scorebord: stars per player, and the top 10 of every game.
 import { useEffect, useState } from 'react'
-import { Avatar, Loading, StarIcon, TopBar, formatDate } from '../components/common'
+import { Avatar, Loading, StarIcon, SuperStar, TopBar, formatDate } from '../components/common'
 import { Trophy } from '../components/Icons'
 import { api, type Scoreboard as SB } from '../lib/api'
 import { go } from '../lib/router'
@@ -11,6 +11,8 @@ const TABS = [
   { key: 'jacht', label: 'Sterrenjacht' },
   { key: 'lastig', label: 'Lastige sommen' },
   { key: 'heks', label: 'Heksenbos' },
+  { key: 'elf', label: 'Elfendorp' },
+  { key: 'eenhoorn', label: 'Eenhoornvallei' },
   { key: 'toets4', label: 'Toets groep 4' },
   { key: 'toets5', label: 'Toets groep 5' },
 ]
@@ -54,7 +56,7 @@ export function Scoreboard({ playerId }: { playerId?: number }) {
               <Avatar k={avatarOf(r.player_id)} size={52} />
               <span className="board-name">{r.player_name}<small>{formatDate(r.started)}</small></span>
               <span className="board-meta">
-                {r.passed ? <b className="passed-chip">Gehaald</b> : Array.from({ length: 3 }, (_, k) => <StarIcon key={k} size={18} filled={k < r.stars} />)} {r.correct} goed{r.avg_ms > 0 ? `, ${(r.avg_ms / 1000).toFixed(1).replace('.', ',')} s` : ''}
+                {r.passed ? <b className="passed-chip">Gehaald</b> : Array.from({ length: 3 }, (_, k) => <StarIcon key={k} size={18} filled={k < r.stars} />)}{r.stars >= 4 && <SuperStar size={26} />} {r.correct} goed{r.avg_ms > 0 ? `, ${(r.avg_ms / 1000).toFixed(1).replace('.', ',')} s` : ''}
               </span>
               <span className="board-score">{r.score}</span>
             </div>

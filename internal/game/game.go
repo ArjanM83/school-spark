@@ -61,10 +61,12 @@ var Modes = map[string]string{
 	"reis":   "Regenboogreis",
 	"jacht":  "Sterrenjacht",
 	"lastig": "Lastige sommen",
-	// A story in chapters; every chapter asks a few sums (see StoryKey).
-	"heks":   "Heksenbos",
-	"toets4": "Toets groep 4",
-	"toets5": "Toets groep 5",
+	// Stories in chapters; every chapter asks a few sums (see StoryModes).
+	"heks":     "Heksenbos",
+	"elf":      "Elfendorp",
+	"eenhoorn": "Eenhoornvallei",
+	"toets4":   "Toets groep 4",
+	"toets5":   "Toets groep 5",
 	// One table at a time, the steps towards a test (see Diploma).
 	"diploma":     "Tafeldiploma",
 	"sneldiploma": "Sneldiploma",
@@ -226,11 +228,15 @@ func DiplomaSums(table int, rnd *rand.Rand) []string {
 	return items
 }
 
-// StoryMode is the mode that tells a story: the round's settings name the
-// story ("story": "sterren"). The stories themselves (text, chapters and
+// StoryModes are the modes that tell a story, one per story line (witches,
+// Christmas elves, unicorns): the round's settings name the story
+// ("story": "sterren"). The stories themselves (text, chapters and
 // drawings) live in the frontend; the server only keeps which ones a
-// player finished.
-const StoryMode = "heks"
+// player finished. A story key is unique over all story lines.
+var StoryModes = []string{"heks", "elf", "eenhoorn"}
+
+// IsStory reports whether a mode tells a story.
+func IsStory(mode string) bool { return slices.Contains(StoryModes, mode) }
 
 // StoryKey reports whether key can name a story: 1 to 40 lower case
 // letters, digits or dashes.
@@ -282,7 +288,8 @@ func Points(correct bool, ms int64, streak int) int {
 	return p
 }
 
-// Stars returns 0 to 3 stars for a finished round.
+// Stars returns 0 to 3 stars for a finished round. A perfect round earns
+// a fourth one on top (see Super).
 //
 //   - reis (15 correct answers needed, a wrong one comes back later):
 //     3 stars with at most 1 mistake, 2 with at most 4, otherwise 1.
@@ -290,8 +297,8 @@ func Points(correct bool, ms int64, streak int) int {
 //     2 from 7, 1 from 1.
 //   - lastig (10 tricky sums): 3 stars without mistakes, 2 with at most 2,
 //     otherwise 1.
-//   - heks (a story, 16 correct answers needed, a wrong one comes back
-//     later): as reis.
+//   - heks, elf, eenhoorn (a story, 16 correct answers needed, a wrong
+//     one comes back later): as reis.
 func Stars(mode string, correct, mistakes int) int {
 	if correct == 0 {
 		return 0
@@ -322,6 +329,33 @@ func Stars(mode string, correct, mistakes int) int {
 		}
 		return 1
 	}
+}
+
+// MaxStars is the most a round can earn: three stars and the superster.
+const MaxStars = 4
+
+// SuperMS and SuperJacht set the pace of a perfect round: on average at
+// most SuperMS per sum, which in the one minute of a Sterrenjacht comes
+// down to SuperJacht right answers.
+const (
+	SuperMS    = 3000
+	SuperJacht = 20
+)
+
+// Super reports whether a round is perfect and earns the superster, the
+// fourth star: it has its three stars (a test or diploma: passed), not a
+// single mistake, and it was fast. avgMS is the average time of the
+// answers, compared in tenths of a second as the game shows it ("3,0 s
+// per som"). Three stars stay the full score of a round; the fourth is an
+// extra that few rounds earn.
+func Super(mode string, stars, correct, mistakes int, avgMS int64) bool {
+	if stars < 3 || mistakes != 0 || correct == 0 {
+		return false
+	}
+	if mode == "jacht" {
+		return correct >= SuperJacht
+	}
+	return avgMS > 0 && (avgMS+50)/100 <= SuperMS/100
 }
 
 // Unicorn is one collectible unicorn. The frontend draws it from these

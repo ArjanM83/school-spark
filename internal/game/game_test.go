@@ -38,10 +38,34 @@ func TestPointsAndStars(t *testing.T) {
 		{"jacht", 12, 5, 3}, {"jacht", 7, 0, 2}, {"jacht", 1, 0, 1},
 		{"lastig", 10, 0, 3}, {"lastig", 10, 2, 2}, {"lastig", 10, 3, 1},
 		{"heks", 16, 1, 3}, {"heks", 16, 4, 2}, {"heks", 16, 5, 1},
+		{"elf", 16, 0, 3}, {"eenhoorn", 16, 5, 1},
 	}
 	for _, c := range cases {
 		if got := Stars(c.mode, c.correct, c.mistakes); got != c.want {
 			t.Errorf("Stars(%s,%d,%d)=%d want %d", c.mode, c.correct, c.mistakes, got, c.want)
+		}
+	}
+	// The superster: three stars, no mistakes and fast.
+	supers := []struct {
+		mode                     string
+		stars, correct, mistakes int
+		avgMS                    int64
+		want                     bool
+	}{
+		{"reis", 3, 15, 0, 2800, true}, {"reis", 3, 15, 0, 3049, true}, {"reis", 3, 15, 0, 3050, false},
+		{"reis", 3, 15, 1, 2000, false}, {"reis", 2, 15, 0, 2000, false}, {"reis", 3, 15, 0, 0, false},
+		{"heks", 3, 16, 0, 3000, true}, {"elf", 3, 16, 0, 4000, false}, {"lastig", 3, 10, 0, 2500, true},
+		{"jacht", 3, 20, 0, 3000, true}, {"jacht", 3, 19, 0, 1000, false}, {"jacht", 3, 25, 1, 1000, false},
+		{"toets4", 3, 60, 0, 1800, true}, {"diploma", 3, 19, 1, 1500, false}, {"sneldiploma", 3, 20, 0, 3400, false},
+	}
+	for _, c := range supers {
+		if got := Super(c.mode, c.stars, c.correct, c.mistakes, c.avgMS); got != c.want {
+			t.Errorf("Super(%s,%d,%d,%d,%d)=%v want %v", c.mode, c.stars, c.correct, c.mistakes, c.avgMS, got, c.want)
+		}
+	}
+	for _, m := range StoryModes {
+		if _, ok := Modes[m]; !ok || !IsStory(m) || IsTest(m) {
+			t.Errorf("story mode %q is not a game mode", m)
 		}
 	}
 	for key, want := range map[string]bool{"sterren": true, "verhaal-2": true, "": false, "Sterren": false, "a b": false} {

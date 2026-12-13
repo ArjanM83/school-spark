@@ -1,4 +1,4 @@
-// Heksenbos: what a round shows around the sums. The night sky behind the
+// A story: what a round shows around the sums. The night sky behind the
 // page, a page of the story (a chapter, or the ending) and the bar above
 // the sums with the task of the chapter.
 import { Avatar, StarIcon, useUnicorn } from '../../../components/common'
@@ -6,9 +6,20 @@ import type { Player } from '../../../lib/api'
 import { Scene, TaskIconSvg } from './Scenes'
 import { fill, type Story } from './stories'
 
-// Night covers the pastel sky of the app with a dark one.
-export function Night() {
-  return <div className="hx-night" aria-hidden />
+// Night covers the pastel sky of the app with the sky of a story world:
+// a dark night (the Heksenbos), a green winter night with snow (elf) or a
+// purple dusk (eenhoorn).
+export function Night({ theme = '' }: { theme?: string }) {
+  return (
+    <div className={`hx-night ${theme}`} aria-hidden>
+      {theme === 'elf' && Array.from({ length: 18 }, (_, i) => (
+        <span key={i} className="hx-flake" style={{ left: `${(i * 59 + 7) % 100}%`, animationDelay: `${-(i * 1.3) % 9}s`, animationDuration: `${8 + (i % 5) * 1.6}s`, fontSize: `${12 + (i % 4) * 5}px` }}>✦</span>
+      ))}
+      {theme === 'eenhoorn' && Array.from({ length: 14 }, (_, i) => (
+        <span key={i} className="twinkle" style={{ left: `${(i * 61 + 11) % 100}%`, top: `${(i * 37 + 5) % 80}%`, animationDelay: `${(i % 5) * 0.7}s` }}>✦</span>
+      ))}
+    </div>
+  )
 }
 
 // StoryPage shows chapter number `chapter` of the story; the number after

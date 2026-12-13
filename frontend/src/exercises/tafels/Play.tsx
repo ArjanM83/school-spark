@@ -4,10 +4,11 @@
 //          comes back a little later (once).
 //   jacht  Sterrenjacht: one minute, as many as possible.
 //   lastig Lastige sommen: 10 sums from the tricky list.
-//   heks   Heksenbos: a story in chapters; every chapter is a page of the
-//          story and then a few sums. A wrong sum comes back as in reis.
+//   heks, elf, eenhoorn   a story of one of the story worlds, in chapters;
+//          every chapter is a page of the story and then a few sums. A
+//          wrong sum comes back as in reis.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, TopBar, useUnicorn, useWaiting } from '../../components/common'
+import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, SuperStar, TopBar, useUnicorn, useWaiting } from '../../components/common'
 import { Unicorn } from '../../components/Unicorn'
 import { Clock, Rainbow } from '../../components/Icons'
 import { api, points, secs, type FinishResult, type Player, type Progress } from '../../lib/api'
@@ -19,9 +20,9 @@ import { comfort, makePicker, praise, trickyList, type Sum } from './questions'
 import { tablesOf } from './Setup'
 import { diplomaRoute, hasDiploma } from './Diploma'
 import { ChapterBar, Night, StoryPage } from './heks/Story'
-import { heksRoute, storySums, type Story } from './heks/stories'
+import { storyRoute, storySums, worldOf, type Story } from './heks/stories'
 
-const MODE_TITLES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', heks: 'Heksenbos' }
+const MODE_TITLES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', heks: 'Heksenbos', elf: 'Elfendorp', eenhoorn: 'Eenhoornvallei' }
 const REIS_GOAL = 15
 const JACHT_MS = 60_000
 const LASTIG_COUNT = 10
@@ -58,6 +59,10 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
     return (story?.chapters ?? []).map((c) => (n += c.sums))
   }, [story])
   const goal = story ? storySums(story) : REIS_GOAL
+  // The world of the story gives the page its look and its sounds.
+  const world = story ? worldOf(mode) : undefined
+  const theme = world?.theme ?? ''
+  const hx = story ? `hx-page ${theme}` : ''
   const picker = useMemo(() => makePicker(tables, progress.cells), []) // eslint-disable-line react-hooks/exhaustive-deps
   const lastigList = useMemo(() => {
     const list = trickyList(tables, progress.tricky).slice(0, LASTIG_COUNT)
@@ -171,15 +176,15 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
     if (player.role !== 'ouder') setPresence(player.id, `Speelt ${MODE_TITLES[mode] ?? mode}`, `${s.a} × ${s.t}`, roundRef.current)
   }
 
-  // Heksenbos: a page of the story is shown before the sums of a chapter.
+  // A story: a page of it is shown before the sums of a chapter.
   function showPage(n: number) {
     setChapter(n)
     setPhase('story')
     setQ(null)
     setFeedback(null)
     pageAt.current = Date.now()
-    sfx.spooky()
-    if (player.role !== 'ouder' && story) setPresence(player.id, 'Speelt Heksenbos', `Leest "${story.title}", hoofdstuk ${n + 1}`, roundRef.current)
+    world?.page()
+    if (player.role !== 'ouder' && story) setPresence(player.id, `Speelt ${world?.name ?? 'een verhaal'}`, `Leest "${story.title}", hoofdstuk ${n + 1}`, roundRef.current)
   }
   useEffect(() => {
     if (story) showPage(0)
@@ -220,15 +225,15 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
         setBanner(`${newStreak} op een rij!`)
         setTimeout(() => setBanner(null), 1400)
       } else sfx.correct()
-      const done = ((mode === 'reis' || mode === 'heks') && r >= goal) || (mode === 'lastig' && n >= lastigList.length)
+      const done = ((mode === 'reis' || !!story) && r >= goal) || (mode === 'lastig' && n >= lastigList.length)
       const turn = !!story && !done && r >= bounds[chapter] // the chapter is finished
       if (story && (done || turn)) setTimeout(() => sfx.magic(), 350)
       setTimeout(() => (done ? finish() : turn ? showPage(chapter + 1) : nextQuestion(n)), done ? (story ? 1300 : 700) : turn ? 1300 : 800)
     } else {
       sfx.wrong()
-      if (story) setTimeout(() => sfx.cackle(), 450)
+      if (world?.wrong) setTimeout(world.wrong, 450)
       setFeedback({ good: false, expected: q.a * q.t, word: comfort() })
-      if ((mode === 'reis' || mode === 'heks') && !wrongOnce.current.has(q.item)) {
+      if ((mode === 'reis' || !!story) && !wrongOnce.current.has(q.item)) {
         wrongOnce.current.add(q.item)
         requeue.current.push({ s: q, due: n + 3 })
       }
@@ -273,12 +278,12 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
     return () => window.removeEventListener('keydown', on)
   })
 
-  const back = () => go(story ? heksRoute(player.id) : `p/${player.id}/rekenen/tafels`)
+  const back = () => go(story ? storyRoute(player.id, mode) : `p/${player.id}/rekenen/tafels`)
 
   if (error && !result) {
     return (
-      <div className="page narrow">
-        {story && <Night />}
+      <div className={`page narrow ${hx}`}>
+        {story && <Night theme={theme} />}
         <TopBar back={back} title="Oeps" />
         <div className="card empty">Er ging iets mis: {error}. Probeer het nog eens.</div>
       </div>
@@ -287,8 +292,8 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
 
   if (phase === 'done' && story && epilogue) {
     return (
-      <div className="page hx-page">
-        <Night />
+      <div className={`page ${hx}`}>
+        <Night theme={theme} />
         <TopBar title={story.title} />
         <StoryPage player={player} story={story} chapter={story.chapters.length} onNext={turnPage} />
       </div>
@@ -299,15 +304,15 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
     return result ? (
       <Result player={player} mode={mode} result={result} log={log} again={again} back={back} onPlayer={onPlayer} story={story} nextStory={nextStory} diploma={diploma} />
     ) : (
-      <div className={`page narrow ${story ? 'hx-page' : ''}`}>{story && <Night />}<div className="finish-wait"><Avatar k={player.avatar} size={120} /><div>Even tellen...</div></div></div>
+      <div className={`page narrow ${hx}`}>{story && <Night theme={theme} />}<div className="finish-wait"><Avatar k={player.avatar} size={120} /><div>Even tellen...</div></div></div>
     )
   }
 
   const modeTitle = story ? story.title : `${MODE_TITLES[mode] ?? mode}${table ? `: tafel van ${table}` : ''}`
   if (phase === 'story' && story) {
     return (
-      <div className="page hx-page">
-        <Night />
+      <div className={`page ${hx}`}>
+        <Night theme={theme} />
         <TopBar back={() => (asked > 0 ? setStop(true) : back())} title={modeTitle}
           right={<div className="score-box"><StarIcon size={26} /><span className="score-num">{score}</span></div>} />
         <StoryPage player={player} story={story} chapter={chapter} onNext={turnPage} />
@@ -317,8 +322,8 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
   }
 
   return (
-    <div className={`page play mode-${mode} ${story ? 'hx-page' : ''}`}>
-      {story && <Night />}
+    <div className={`page play mode-${mode} ${hx}`}>
+      {story && <Night theme={theme} />}
       <TopBar
         back={() => (asked > 0 ? setStop(true) : back())}
         title={modeTitle}
@@ -469,18 +474,31 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
   story?: Story; nextStory?: NextStory; diploma?: { table: number; mode: string }
 }) {
   const r = result.round
+  // Three stars are the full score. A perfect round has a fourth one, the
+  // superster: it comes in after the three, as an extra.
+  const stars = Math.min(r.stars, 3)
+  const perfect = r.stars >= 4
   const [shown, setShown] = useState(0)
+  const [superOn, setSuperOn] = useState(false)
   const [count, setCount] = useState(0)
   const [reveal, setReveal] = useState<string[]>([])
   const nextU = useUnicorn(result.next_unicorn?.key)
+  const theme = story ? worldOf(mode)?.theme ?? '' : ''
 
   useEffect(() => {
     const timers: number[] = []
-    for (let i = 0; i < r.stars; i++) {
+    for (let i = 0; i < stars; i++) {
       timers.push(window.setTimeout(() => {
         setShown(i + 1)
         sfx.star(i)
       }, 600 + i * 550))
+    }
+    if (perfect) {
+      timers.push(window.setTimeout(() => {
+        setSuperOn(true)
+        sfx.superstar()
+        confetti(260)
+      }, 600 + stars * 550 + 350))
     }
     const t0 = Date.now()
     const iv = window.setInterval(() => {
@@ -488,8 +506,8 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
       setCount(Math.round(r.score * (1 - Math.pow(1 - k, 3))))
       if (k >= 1) clearInterval(iv)
     }, 30)
-    const after = 700 + r.stars * 550
-    if (r.stars >= 2 || result.record) timers.push(window.setTimeout(() => confetti(r.stars === 3 ? 200 : 110), after))
+    const after = 700 + stars * 550 + (perfect ? 1300 : 0)
+    if (!perfect && (stars >= 2 || result.record)) timers.push(window.setTimeout(() => confetti(stars === 3 ? 200 : 110), after))
     if (result.new_unicorns.length > 0) {
       timers.push(window.setTimeout(() => {
         setReveal(result.new_unicorns)
@@ -511,7 +529,7 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
     return () => window.removeEventListener('keydown', on)
   }, [reveal, again, nextStory])
 
-  const title = r.stars === 3 ? 'Fantastisch!' : r.stars === 2 ? 'Goed gedaan!' : r.stars === 1 ? 'Goed geoefend!' : 'Probeer het nog eens!'
+  const title = perfect ? 'Perfect!' : stars === 3 ? 'Fantastisch!' : stars === 2 ? 'Goed gedaan!' : stars === 1 ? 'Goed geoefend!' : 'Probeer het nog eens!'
   const wrong = log.filter((l) => !l.correct)
   const uniqueWrong = [...new Map(wrong.map((l) => [l.s.item, l.s])).values()]
   const mins = Math.floor(r.duration_ms / 60000)
@@ -521,8 +539,8 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
   const prevNeed = Math.max(0, ...catalog.filter((u) => u.need <= result.total_stars).map((u) => u.need))
 
   return (
-    <div className={`page narrow result ${story ? 'hx-page' : ''}`}>
-      {story && <Night />}
+    <div className={`page narrow result ${story ? `hx-page ${theme}` : ''}`}>
+      {story && <Night theme={theme} />}
       <TopBar back={back} title={story ? `${story.title}: uit!` : 'Klaar!'} />
       <div className="card result-card">
         <div className="result-top">
@@ -532,11 +550,13 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
             <div className="result-sub">{player.name}, je hebt {r.correct} {r.correct === 1 ? 'som' : 'sommen'} goed!</div>
           </div>
         </div>
-        <div className="result-stars">
+        <div className={`result-stars ${perfect ? 'perfect' : ''}`}>
           {[0, 1, 2].map((i) => (
             <span key={i} className={`rs ${i < shown ? 'on' : ''}`}><StarIcon size={78} filled={i < shown} /></span>
           ))}
+          {perfect && <span className={`rs-super ${superOn ? 'on' : ''}`}><SuperStar size={144} /></span>}
         </div>
+        {perfect && <div className={`super-line ${superOn ? 'on' : ''}`}>Je hebt de <b>superster</b>! Alles goed én supersnel.</div>}
         <div className="result-score">
           <span className="rs-label">Punten</span>
           <span className="rs-num">{count}</span>

@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"sort"
+	"strings"
 
 	"github.com/ArjanM83/school-spark/internal/game"
 )
@@ -27,10 +28,10 @@ type Progress struct {
 	Stories map[string]StoryStand `json:"stories"`
 }
 
-// StoryStand is how a player did on one story of the Heksenbos.
+// StoryStand is how a player did on one story (of any story line).
 type StoryStand struct {
-	Finished  int `json:"finished"` // times played to the end
-	BestStars int `json:"best_stars"`
+	Finished  int `json:"finished"`   // times played to the end
+	BestStars int `json:"best_stars"` // 4: with the superster
 	BestScore int `json:"best_score"`
 }
 
@@ -38,9 +39,13 @@ type StoryStand struct {
 // player finished at least once are in it.
 func (s *Store) StoryStands(playerID int64, exercise string) (map[string]StoryStand, error) {
 	out := map[string]StoryStand{}
+	args := []any{playerID, exercise}
+	for _, m := range game.StoryModes {
+		args = append(args, m)
+	}
 	rows, err := s.db.Query(`SELECT COALESCE(json_extract(settings, '$.story'), ''), COUNT(*), COALESCE(MAX(stars), 0), COALESCE(MAX(score), 0)
-		FROM rounds WHERE player_id = ? AND exercise = ? AND mode = ? AND finished IS NOT NULL AND correct + mistakes > 0
-		GROUP BY 1`, playerID, exercise, game.StoryMode)
+		FROM rounds WHERE player_id = ? AND exercise = ? AND mode IN (?`+strings.Repeat(", ?", len(game.StoryModes)-1)+`) AND finished IS NOT NULL AND correct + mistakes > 0
+		GROUP BY 1`, args...)
 	if err != nil {
 		return nil, err
 	}
