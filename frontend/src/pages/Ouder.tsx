@@ -637,15 +637,18 @@ function ToetsSettingsCard() {
             Een kind mag een toets pas doen met het sneldiploma van elke tafel van die toets. Per tafel haalt het eerst het
             tafeldiploma en daarna het sneldiploma. Elk diploma is {kinds[0]?.count ?? 20} sommen: elke som van de tafel twee keer.
             Een ouderprofiel kan alles meteen doen.
+            {kinds.map((k) => (
+              <span key={k.key}>
+                {' '}Het {k.title.toLowerCase()} is {k.limit_ms > 0 ? `met een klok (${perSum(k.limit_ms)} per som)` : 'zonder klok'} en
+                gehaald met hooguit {k.max_mistakes} {k.max_mistakes === 1 ? 'fout' : 'fouten'}.
+              </span>
+            ))}
             {kinds.filter((k) => k.tries > 0).map((k) => (
               <span key={k.key}>
                 {' '}Lukt het {k.title.toLowerCase()} van een tafel {k.tries} keer achter elkaar niet, dan oefent het kind eerst: {k.practise} sommen
                 van die tafel goed in een spel, daarna mag het weer {k.tries} keer.
               </span>
             ))}
-          </div>
-          <div className="two-col">
-            {kinds.map((k) => <DiplomaEditor key={k.key} k={k} saved={reload} />)}
           </div>
         </>
       )}
@@ -655,39 +658,6 @@ function ToetsSettingsCard() {
 
 // perSum writes a time per sum: "2,5 s", "4 s".
 const perSum = (ms: number) => secs(ms, ms % 1000 ? 1 : 0)
-
-function DiplomaEditor({ k, saved }: { k: DiplomaKind; saved: () => void }) {
-  const [maxM, setMaxM] = useState(String(k.max_mistakes))
-  const [msg, setMsg] = useState('')
-  const save = async () => {
-    setMsg('')
-    try {
-      await api.setToets(k.key, Number(maxM))
-      setMsg('Opgeslagen')
-      saved()
-    } catch (e) {
-      setMsg((e as Error).message)
-    }
-  }
-  return (
-    <div className="card toets-editor">
-      <h3 className="side-title">{k.title}</h3>
-      <div className="muted">
-        {k.limit_ms > 0
-          ? `De tweede stap van een tafel, met een klok: ${perSum(k.limit_ms)} per som. Die tijd staat vast.`
-          : 'De eerste stap van een tafel, zonder klok.'}
-      </div>
-      <div className="te-row">
-        <label className="field small"><span>Fouten toegestaan</span>
-          <input inputMode="numeric" value={maxM} onChange={(e) => setMaxM(e.target.value.replace(/[^0-9]/g, ''))} /></label>
-      </div>
-      <div className="form-actions">
-        <button className="big-btn pink" onClick={save}>Opslaan</button>
-      </div>
-      {msg && <div className={msg === 'Opgeslagen' ? 'ok-msg' : 'error'}>{msg}</div>}
-    </div>
-  )
-}
 
 function ToetsEditor({ t, saved }: { t: ToetsInfo; saved: () => void }) {
   const [maxM, setMaxM] = useState(String(t.max_mistakes))

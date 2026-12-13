@@ -77,22 +77,13 @@ func (s *Store) Toets(mode string) (game.Toets, error) {
 	return t, nil
 }
 
-// Diploma returns a diploma with the mistakes the parent allows. The time
-// per sum is fixed (game.Diplomas), as for a test.
+// Diploma returns a diploma. Its rules (the time per sum and the mistakes
+// allowed) are fixed in game.Diplomas and are not a setting; a value an
+// older version stored is not read.
 func (s *Store) Diploma(mode string) (game.Diploma, error) {
 	d, ok := game.Diplomas[mode]
 	if !ok {
 		return d, fmt.Errorf("onbekend diploma %q", mode)
-	}
-	var c struct {
-		MaxMistakes int `json:"max_mistakes"`
-	}
-	found, err := s.setting("toets."+mode, &c)
-	if err != nil {
-		return d, err
-	}
-	if found {
-		d.MaxMistakes = c.MaxMistakes
 	}
 	return d, nil
 }
@@ -288,18 +279,15 @@ func tableClosed(table int, toets string) error {
 	return fmt.Errorf("de tafel van %d gaat open als je de %s hebt gehaald", table, game.Toetsen[toets].Title)
 }
 
-// SetToets changes the mistakes allowed of a test or a diploma. The time
-// per sum is not a setting: it is fixed in game.Toetsen and game.Diplomas.
+// SetToets changes the mistakes allowed of a test. The time per sum is
+// not a setting (it is fixed in game.Toetsen), and a diploma has no
+// settings at all.
 func (s *Store) SetToets(mode string, maxMistakes int) error {
-	if !game.IsTest(mode) {
+	if !game.IsToets(mode) {
 		return fmt.Errorf("onbekende toets %q", mode)
 	}
-	most := 30
-	if game.IsDiploma(mode) {
-		most = game.Diplomas[mode].Count - 1
-	}
-	if maxMistakes < 0 || maxMistakes > most {
-		return fmt.Errorf("het aantal toegestane fouten moet tussen 0 en %d liggen", most)
+	if maxMistakes < 0 || maxMistakes > 30 {
+		return errors.New("het aantal toegestane fouten moet tussen 0 en 30 liggen")
 	}
 	return s.putSetting("toets."+mode, map[string]int{"max_mistakes": maxMistakes})
 }

@@ -91,7 +91,7 @@ with a unicorn theme:
   (2.5 s) and a number of mistakes allowed (default 0). **The time per
   sum of a test or a diploma is fixed in the code** (`game.Toetsen`,
   `game.Diplomas`) and is not a setting; the parent sets the mistakes
-  allowed only. The answer is judged as soon as it has enough digits; a sum
+  allowed of a test only. The answer is judged as soon as it has enough digits; a sum
   after the limit is wrong (the server checks this too). Passing gives 3
   stars, a diploma and the prize the parent set (title and photo, stored in
   the database);
@@ -99,7 +99,9 @@ with a unicorn theme:
   test: 20 sums of one table (every sum twice, made by the server). The
   `diploma` has no time limit (the answer is given with OK) and allows 1
   mistake; the `sneldiploma` comes after it, with 4.5 s per sum and 2
-  mistakes allowed (the parent changes the mistakes). A round is one mode with the table in its settings
+  mistakes allowed. **These rules are fixed in the code**
+  (`game.Diplomas`): a diploma has no settings, to keep the parent page
+  simple. A round is one mode with the table in its settings
   (`{"table": 3}`), so results per table are read with `json_extract`.
   **After two sneldiploma attempts in a row that were not passed, a child
   first practises** (`game.Diploma.Tries` and `Practise`,

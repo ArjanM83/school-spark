@@ -171,22 +171,16 @@ func TestToetsAndParent(t *testing.T) {
 	if _, err := diploma(par, "sneldiploma", 7, 0, 1000); err != nil {
 		t.Fatal(err)
 	}
-	// The parent sets the mistakes allowed; the time per sum is fixed, also
-	// when an older version stored one.
-	if err := st.SetToets("sneldiploma", 3); err != nil {
+	// The rules of a diploma are fixed: a parent cannot change them, and
+	// what an older version stored is not read.
+	if err := st.SetToets("sneldiploma", 3); err == nil {
+		t.Fatal("the mistakes of a diploma changed")
+	}
+	if err := st.putSetting("toets.sneldiploma", map[string]int{"limit_ms": 9000, "max_mistakes": 5}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetToets("diploma", 20); err == nil {
-		t.Fatal("diploma with every sum wrong accepted")
-	}
-	if ds, _ := st.Diplomas(); len(ds) != 2 || ds[0].LimitMS != 0 || ds[0].MaxMistakes != 1 || ds[1].LimitMS != 4500 || ds[1].MaxMistakes != 3 {
+	if ds, _ := st.Diplomas(); len(ds) != 2 || ds[0].LimitMS != 0 || ds[0].MaxMistakes != 1 || ds[1].LimitMS != 4500 || ds[1].MaxMistakes != 2 {
 		t.Fatalf("diploma settings: %+v", ds)
-	}
-	if err := st.putSetting("toets.sneldiploma", map[string]int{"limit_ms": 9000, "max_mistakes": 2}); err != nil {
-		t.Fatal(err)
-	}
-	if d, _ := st.Diploma("sneldiploma"); d.LimitMS != 4500 || d.MaxMistakes != 2 {
-		t.Fatalf("stored limit used: %+v", d)
 	}
 
 	play := func(p Player, wrongAt int, slowAt int) Round {

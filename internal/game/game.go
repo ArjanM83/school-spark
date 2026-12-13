@@ -178,8 +178,8 @@ func TableGates() map[int]string {
 // table has two: the "diploma" (no time limit, to show the child knows the
 // sums) and after that the "sneldiploma" (a roomy time limit, to show it
 // knows them fairly fast). A child may start a Toets once it has the
-// sneldiploma of every table of that test. LimitMS (0: no limit) is fixed;
-// MaxMistakes is a default the parent can change.
+// sneldiploma of every table of that test. LimitMS (0: no limit) and
+// MaxMistakes are fixed here; a diploma has no settings.
 //
 // Tries and Practise keep a child from trying over and over: after Tries
 // attempts in a row that were not passed, the diploma of that table stays
