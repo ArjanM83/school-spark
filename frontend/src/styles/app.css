@@ -658,6 +658,9 @@ p { margin: 0.4em 0; }
 .seg button.on { background: var(--purple); color: #fff; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--ink-2); margin: -2px 0 6px; }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+/* The legend under the tafelkaart keeps its own size and its distance to the map (the rule above is for the charts). */
+.kaart-card .legend { gap: 8px 18px; font-size: 15px; margin: 22px 0 0; }
+.kaart-card .legend-item { gap: 6px; }
 .swatch { width: 12px; height: 12px; border-radius: 3px; border: 2px solid transparent; flex: none; }
 .swatch.dashed { background: none; border-style: dashed; border-width: 2px; border-radius: 0; height: 0; width: 14px; border-top-width: 2px; border-bottom: 0; border-left: 0; border-right: 0; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
@@ -715,6 +718,8 @@ p { margin: 0.4em 0; }
   .toets-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
+  /* On a phone the charts of the parent overview are one under the other, each as wide as the page. */
+  .chart-row.two { grid-template-columns: 1fr; }
   .page { padding: 8px 10px 40px; }
   .card { padding: 16px; border-radius: 22px; margin-bottom: 14px; }
   .kaart-card { padding: 12px 10px; }
