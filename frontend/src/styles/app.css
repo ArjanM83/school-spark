@@ -671,14 +671,17 @@ p { margin: 0.4em 0; }
 .trend.up { background: #e3fbf0; color: var(--mint-d); }
 .trend.down { background: #fff0f4; color: #e04b6f; }
 .trend.flat { color: var(--muted); }
-:root { --map-0: #f3eefb; --map-1: #e4d8ff; --map-2: #c6adff; --map-3: #a07cf5; --map-4: #7a4be0; --map-5: #4f2a9e; }
+/* The tijdkaart: not answered yet, then green (fast), yellow, orange and red (the slowest). */
+:root { --map-0: #f3eefb; --map-1: #86dba6; --map-2: #ffe27a; --map-3: #ffab5e; --map-4: #e8505b; }
+.time-map + .legend { gap: 8px 16px; font-size: 14px; margin: 18px 0 0; }
+.time-map + .legend .legend-item { gap: 6px; }
 .time-map { display: grid; grid-template-columns: 32px repeat(10, minmax(0, 1fr)); gap: 4px; max-width: 640px; }
 .tm-head, .tm-row, .tm-corner { display: grid; place-items: center; font-weight: 650; color: var(--ink-2); font-size: 14px; }
 .tm-cell { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--ink); position: relative;
   font-variant-numeric: tabular-nums; min-width: 0; padding: 0; }
 .tm-cell.dark { color: #fff; }
 .tm-cell.sel { outline: 3px solid var(--pink); }
-.tm-cell.miss::after { content: ''; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 9px 9px 0; border-color: transparent #ff5f6d transparent transparent;
+.tm-cell.miss::after { content: ''; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 9px 9px 0; border-color: transparent #3b2a5a transparent transparent;
   border-top-right-radius: 8px; }
 .tm-cell.mini { width: 18px; height: 18px; display: inline-block; }
 .tm-info { margin-top: 12px; background: #f6f1ff; border-radius: 14px; padding: 10px 14px; }

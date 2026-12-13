@@ -505,18 +505,23 @@ function roundedBar(x: number, y: number, w: number, h: number): string {
   return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`
 }
 
-// TimeMap: all 100 sums, shaded by the recent answer time (one hue, light
-// is fast, dark is slow); a red corner marks recent mistakes.
+// TimeMap: all 100 sums, coloured by the recent answer time: green within
+// the time of the tests (2.5 s), yellow within that of the sneldiploma
+// (4.5 s), orange up to 8 s and red for the slowest (the same steps as the
+// speed bonus of the points). The time is in every cell, so the colour is
+// not the only sign; a dark corner marks recent mistakes.
 function TimeMap({ items }: { items: ItemStat[] }) {
   const [sel, setSel] = useState<ItemStat | null>(null)
   const by = new Map(items.map((i) => [i.item, i]))
+  // The colour follows the time as the cell shows it, in tenths of a second:
+  // "2,5" is always green.
+  const tenths = (ms: number) => Math.round(ms / 100)
   const shade = (ms: number) => {
     if (!ms) return 'var(--map-0)'
-    if (ms <= 2000) return 'var(--map-1)'
-    if (ms <= 3000) return 'var(--map-2)'
-    if (ms <= 4000) return 'var(--map-3)'
-    if (ms <= 6000) return 'var(--map-4)'
-    return 'var(--map-5)'
+    if (tenths(ms) <= 25) return 'var(--map-1)'
+    if (tenths(ms) <= 45) return 'var(--map-2)'
+    if (tenths(ms) <= 80) return 'var(--map-3)'
+    return 'var(--map-4)'
   }
   return (
     <div className="card">
@@ -534,7 +539,7 @@ function TimeMap({ items }: { items: ItemStat[] }) {
               const ms = it?.recent_ms ?? 0
               const miss = it && it.recent && it.recent.some((r) => !r)
               return (
-                <button key={a} className={`tm-cell ${ms > 4000 ? 'dark' : ''} ${miss ? 'miss' : ''} ${sel?.item === `${a}x${t}` ? 'sel' : ''}`}
+                <button key={a} className={`tm-cell ${tenths(ms) > 80 ? 'dark' : ''} ${miss ? 'miss' : ''} ${sel?.item === `${a}x${t}` ? 'sel' : ''}`}
                   style={{ background: shade(ms) }} onClick={() => setSel(it ?? null)} title={`${a} × ${t}`}>
                   {ms ? (ms / 1000).toFixed(1).replace('.', ',') : ''}
                 </button>
@@ -544,7 +549,7 @@ function TimeMap({ items }: { items: ItemStat[] }) {
         })}
       </div>
       <div className="legend">
-        {[['var(--map-1)', 'tot 2 s'], ['var(--map-2)', '2 tot 3 s'], ['var(--map-3)', '3 tot 4 s'], ['var(--map-4)', '4 tot 6 s'], ['var(--map-5)', 'meer dan 6 s'], ['var(--map-0)', 'nog niet goed beantwoord']].map(([c, t]) => (
+        {[['var(--map-1)', 'tot 2,5 s'], ['var(--map-2)', '2,5 tot 4,5 s'], ['var(--map-3)', '4,5 tot 8 s'], ['var(--map-4)', 'meer dan 8 s'], ['var(--map-0)', 'nog niet goed beantwoord']].map(([c, t]) => (
           <span key={t} className="legend-item"><span className="tm-cell mini" style={{ background: c }} /> {t}</span>
         ))}
         <span className="legend-item"><span className="tm-cell mini miss" style={{ background: 'var(--map-1)' }} /> onlangs nog fout</span>
