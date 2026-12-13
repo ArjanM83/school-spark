@@ -84,6 +84,9 @@ export type Progress = {
   diplomas: Record<string, Record<string, DiplomaStand>>
   // per story (of the modes "heks", "elf" and "eenhoorn") that the player finished
   stories: Record<string, StoryStand>
+  // the tables the player may not practise yet ("6"), each with the key of
+  // the test that opens it; empty for a parent
+  locked_tables?: Record<string, string>
 }
 
 export type StoryStand = { finished: number; best_stars: number; best_score: number }

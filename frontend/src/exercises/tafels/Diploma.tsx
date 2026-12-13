@@ -56,6 +56,15 @@ export function DiplomaPage({ player, table, mode, onPlayer }: { player: Player;
       </div>
     )
   }
+  // A table that is still closed (6 to 9 before the Tafeltoets groep 4).
+  if (progress.locked_tables?.[String(table)]) {
+    return (
+      <div className="page narrow">
+        <TopBar back={() => go(back)} title={`${kind.title} tafel van ${table}`} />
+        <div className="card empty">De tafel van {table} zit nog op slot. Haal eerst de tafeltoets van de tafels die je nu oefent. Dan gaat deze tafel open!</div>
+      </div>
+    )
+  }
   // The sneldiploma comes after the tafeldiploma of the same table.
   const before = index > 0 ? kinds[index - 1] : null
   const locked = !!before && player.role !== 'ouder' && !hasDiploma(progress, before.key, table)

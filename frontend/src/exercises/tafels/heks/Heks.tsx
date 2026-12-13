@@ -37,7 +37,7 @@ export function StoryWorldPage({ player, world, storyKey, onPlayer }: { player: 
     }
   }
 
-  const tables = tablesOf(player)
+  const tables = tablesOf(player, progress)
   const done = storiesDone(progress, world)
   return (
     <div className={`page hx-page ${world.theme}`}>

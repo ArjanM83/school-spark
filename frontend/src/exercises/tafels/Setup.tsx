@@ -14,13 +14,28 @@ import { Scene } from './heks/Scenes'
 import { WORLDS, storiesDone, storyRoute } from './heks/stories'
 import { trickyList } from './questions'
 
-export function tablesOf(player: Player): number[] {
+// lockedTables: the tables that are still closed for this player (6, 7, 8
+// and 9 until the Tafeltoets groep 4 is passed; the server decides).
+export const lockedTables = (progress: Progress | null | undefined): number[] =>
+  Object.keys(progress?.locked_tables ?? {}).map(Number).sort((a, b) => a - b)
+
+// tablesOf: the tables the player practises: its own choice, or else what
+// its groep usually practises, without the tables that are still closed.
+export function tablesOf(player: Player, progress?: Progress | null): number[] {
+  const locked = lockedTables(progress)
+  const open = (list: number[]) => list.filter((t) => !locked.includes(t))
   const t = player.prefs?.tafels?.tables
-  return Array.isArray(t) && t.length > 0 ? [...t].sort((a, b) => a - b) : defaultTables(player.groep)
+  const own = Array.isArray(t) && t.length > 0 ? open([...t].sort((a, b) => a - b)) : []
+  if (own.length > 0) return own
+  const usual = open(defaultTables(player.groep))
+  return usual.length > 0 ? usual : open(defaultTables(4))
 }
 
+// list writes tables as "6, 7, 8 en 9".
+const list = (t: number[]) => (t.length > 1 ? `${t.slice(0, -1).join(', ')} en ${t[t.length - 1]}` : t.join(''))
+
 export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p: Player) => void }) {
-  const [tables, setTables] = useState<number[]>(tablesOf(player))
+  const [chosen, setTables] = useState<number[]>(tablesOf(player))
   const [progress, setProgress] = useState<Progress | null>(null)
   const [toetsen, setToetsen] = useState<ToetsInfo[]>([])
   const saveTimer = useRef<number | undefined>(undefined)
@@ -35,8 +50,12 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
     ]).then(() => setReady(true))
   }, [player.id])
 
+  // A table that is still closed is never part of the choice.
+  const shutTables = lockedTables(progress)
+  const tables = chosen.filter((t) => !shutTables.includes(t))
+  const opener = toetsen.find((t) => t.key === progress?.locked_tables?.[String(shutTables[0])])
   const update = (next: number[]) => {
-    const sorted = [...new Set(next)].sort((a, b) => a - b)
+    const sorted = [...new Set(next)].filter((t) => !shutTables.includes(t)).sort((a, b) => a - b)
     setTables(sorted)
     const prefs = { ...player.prefs, tafels: { ...player.prefs?.tafels, tables: sorted } }
     onPlayer({ ...player, prefs })
@@ -67,17 +86,20 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         <div className="table-bubbles">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
             const on = tables.includes(t)
+            const shut = shutTables.includes(t)
             return (
               <button
                 key={t}
-                className={`table-bubble ${on ? 'on' : ''}`}
+                className={`table-bubble ${on ? 'on' : ''} ${shut ? 'locked' : ''}`}
                 style={{ ['--c' as string]: TABLE_COLORS[t - 1] }}
                 onClick={() => toggle(t)}
                 aria-pressed={on}
+                disabled={shut}
               >
                 <span className="tb-num">{t}</span>
                 <span className="tb-label">tafel</span>
                 {on && <span className="tb-check">✓</span>}
+                {shut && <span className="tbl-lock"><Lock size={26} /></span>}
               </button>
             )
           })}
@@ -85,10 +107,16 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         <div className="preset-row">
           <button className="pill-btn" onClick={() => update(defaultTables(4))}>Groep 4: 1, 2, 3, 4, 5, 10</button>
           <button className="pill-btn" onClick={() => update([1, 2, 5, 10])}>Makkelijk: 1, 2, 5, 10</button>
-          <button className="pill-btn" onClick={() => update([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])}>Alle tafels</button>
+          <button className="pill-btn" onClick={() => update([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])}>{shutTables.length > 0 ? 'Alle open tafels' : 'Alle tafels'}</button>
           <button className="pill-btn subtle" onClick={() => update([])}>Niets</button>
         </div>
         {none && <div className="hint">Kies minstens één tafel.</div>}
+        {shutTables.length > 0 && (
+          <div className="lock-note">
+            <Lock size={24} />
+            <span>De {shutTables.length === 1 ? 'tafel' : 'tafels'} van {list(shutTables)} {shutTables.length === 1 ? 'gaat' : 'gaan'} open als je de <b>{opener?.title ?? 'toets'}</b> hebt gehaald. Eerst deze tafels heel goed leren!</span>
+          </div>
+        )}
       </section>
 
       <h2 className="section-title center">Kies je spel</h2>
@@ -171,6 +199,12 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         return (
           <section key={t.key} className="card road">
             <h3 className="road-title">Op weg naar de {t.title}</h3>
+            {own.some((tb) => shutTables.includes(tb)) && (
+              <div className="lock-note">
+                <Lock size={24} />
+                <span>Deze tafels gaan open als je de <b>{opener?.title ?? 'toets'}</b> hebt gehaald.</span>
+              </div>
+            )}
             <div className="road-text">
               Haal van elke tafel eerst het <b>tafeldiploma</b> (zonder klok) en daarna het <b>sneldiploma</b> (met klok).
               {own.length < t.need.length ? ' De sneldiploma\'s van de tafels hierboven tellen ook mee.' : ''} Heb je ze allemaal? Dan gaat de toets open!
@@ -179,12 +213,13 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
               {own.map((tb) => {
                 const got = hasDiploma(progress, 'diploma', tb)
                 const fast = hasDiploma(progress, 'sneldiploma', tb)
-                const fastLocked = !got && player.role !== 'ouder'
+                const shut = shutTables.includes(tb)
+                const fastLocked = shut || (!got && player.role !== 'ouder')
                 return (
-                  <div key={tb} className={`road-node ${fast ? 'done' : ''}`} style={{ ['--c' as string]: TABLE_COLORS[tb - 1] }}>
+                  <div key={tb} className={`road-node ${fast ? 'done' : ''} ${shut ? 'shut' : ''}`} style={{ ['--c' as string]: TABLE_COLORS[tb - 1] }}>
                     <div className="rn-bubble"><span className="rn-num">{tb}</span><span className="rn-label">tafel</span></div>
-                    <button className={`stamp-btn ${got ? 'got' : 'open'}`} onClick={() => { sfx.tap(); go(diplomaRoute(player.id, tb, 'diploma')) }}>
-                      <DiplomaStamp mode="diploma" size={34} off={!got} />
+                    <button className={`stamp-btn ${got ? 'got' : shut ? 'locked' : 'open'}`} disabled={shut} onClick={() => { sfx.tap(); go(diplomaRoute(player.id, tb, 'diploma')) }}>
+                      {shut && !got ? <Lock size={30} /> : <DiplomaStamp mode="diploma" size={34} off={!got} />}
                       <span>{got ? 'Diploma ✓' : 'Diploma'}</span>
                     </button>
                     <button className={`stamp-btn ${fast ? 'got' : fastLocked ? 'locked' : 'open'}`} disabled={fastLocked}

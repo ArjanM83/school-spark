@@ -252,6 +252,42 @@ func toetsLock(p Player, t game.Toets, stands map[string]map[string]DiplomaStand
 	return p.Role != RoleParent && !passedBefore && have < len(tables), have, len(tables)
 }
 
+// LockedTables returns the tables a player may not practise yet, each with
+// the key of the test that opens it (game.TableGates): a table stays
+// closed until the player passed that test. A parent is never locked out.
+// The key of the map is the table as text ("6"), as in the diplomas.
+func (s *Store) LockedTables(p Player, exercise string) (map[string]string, error) {
+	out := map[string]string{}
+	if p.Role == RoleParent {
+		return out, nil
+	}
+	passed := map[string]bool{}
+	rows, err := s.db.Query(`SELECT DISTINCT mode FROM rounds WHERE player_id = ? AND exercise = ? AND passed = 1`, p.ID, exercise)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var mode string
+		if err := rows.Scan(&mode); err != nil {
+			return nil, err
+		}
+		passed[mode] = true
+	}
+	for tb, key := range game.TableGates() {
+		if !passed[key] {
+			out[strconv.Itoa(tb)] = key
+		}
+	}
+	return out, rows.Err()
+}
+
+// tableClosed is the message for a player that starts a round with a
+// table that is still closed.
+func tableClosed(table int, toets string) error {
+	return fmt.Errorf("de tafel van %d gaat open als je de %s hebt gehaald", table, game.Toetsen[toets].Title)
+}
+
 // SetToets changes the mistakes allowed of a test or a diploma. The time
 // per sum is not a setting: it is fixed in game.Toetsen and game.Diplomas.
 func (s *Store) SetToets(mode string, maxMistakes int) error {

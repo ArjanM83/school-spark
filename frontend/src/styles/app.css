@@ -205,6 +205,13 @@ p { margin: 0.4em 0; }
 .tb-num { font-size: 44px; font-weight: 700; line-height: 1; }
 .tb-label { font-size: 15px; font-weight: 550; opacity: .85; }
 .tb-check { position: absolute; top: -6px; right: -4px; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--mint-d); font-weight: 700; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.table-bubble.locked { opacity: .55; filter: grayscale(.7); cursor: default; }
+.table-bubble.locked:hover { transform: none; }
+.tbl-lock { position: absolute; top: -6px; right: -4px; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--purple-d); display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.lock-note { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 700px; margin: 16px auto 0; padding: 10px 18px; border-radius: 16px; background: #f3ecff; color: var(--ink-2); font-size: 17px; text-align: left; }
+.lock-note svg { flex: none; color: var(--purple-d); }
+.road .lock-note { margin: 0 auto 12px; }
+.road-node.shut { opacity: .6; filter: grayscale(.6); }
 .preset-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 22px; }
 .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .mode-card {

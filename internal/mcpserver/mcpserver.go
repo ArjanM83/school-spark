@@ -30,6 +30,7 @@ const instructions = "Read-only view of School Spark, the practice game for prim
 	"toets4 and toets5 = the big tests (60 sums). After two failed sneldiploma attempts in a row a child first practises " +
 	"that table in a game (practise_left right answers to go). A child may start a test once it has the sneldiploma of every " +
 	"table of that test; get_progress shows the diplomas per table and whether a test is still locked. " +
+	"The tables of 6, 7, 8 and 9 stay closed for a child until it passed toets4 (locked_tables in get_progress: table and the test that opens it). " +
 	"A finished round earns 0 to 3 stars; a perfect round (three stars, no mistakes and on average at most 3 seconds per sum, " +
 	"or 20 right answers without a mistake in a Sterrenjacht) earns a fourth one, the superster (stars = 4)."
 

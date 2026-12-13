@@ -63,6 +63,11 @@ func TestPointsAndStars(t *testing.T) {
 			t.Errorf("Super(%s,%d,%d,%d,%d)=%v want %v", c.mode, c.stars, c.correct, c.mistakes, c.avgMS, got, c.want)
 		}
 	}
+	// The tables a later test adds open with the test before it.
+	gates := TableGates()
+	if len(gates) != 4 || gates[6] != "toets4" || gates[9] != "toets4" || gates[5] != "" || gates[10] != "" {
+		t.Errorf("TableGates: %v", gates)
+	}
 	for _, m := range StoryModes {
 		if _, ok := Modes[m]; !ok || !IsStory(m) || IsTest(m) {
 			t.Errorf("story mode %q is not a game mode", m)

@@ -513,6 +513,22 @@ func (s *Store) StartRound(playerID int64, exercise, mode string, settings json.
 	if err != nil {
 		return Round{}, err
 	}
+	// The tables that are still closed for this player (LockedTables).
+	locked, err := s.LockedTables(p, exercise)
+	if err != nil {
+		return Round{}, err
+	}
+	if !game.IsTest(mode) {
+		var in struct {
+			Tables []int `json:"tables"`
+		}
+		json.Unmarshal(settings, &in)
+		for _, tb := range in.Tables {
+			if key, ok := locked[strconv.Itoa(tb)]; ok {
+				return Round{}, tableClosed(tb, key)
+			}
+		}
+	}
 	rnd := mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), uint64(playerID)))
 	switch {
 	case game.IsToets(mode):
@@ -544,6 +560,9 @@ func (s *Store) StartRound(playerID int64, exercise, mode string, settings json.
 		d, err := s.Diploma(mode)
 		if err != nil {
 			return Round{}, err
+		}
+		if key, ok := locked[strconv.Itoa(in.Table)]; ok {
+			return Round{}, tableClosed(in.Table, key)
 		}
 		if p.Role != RoleParent {
 			stands, err := s.DiplomaStands(playerID, exercise)

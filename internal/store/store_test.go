@@ -390,67 +390,122 @@ func TestPractiseFirst(t *testing.T) {
 		}
 		return pr.Diplomas["sneldiploma"][fmt.Sprint(table)].PractiseLeft
 	}
-	for _, tb := range []int{6, 7} {
+	for _, tb := range []int{2, 3} {
 		if res, err := attempt(kid, "diploma", tb, 0, false); err != nil || !*res.Round.Passed {
 			t.Fatalf("diploma %d: %+v %v", tb, res.Round, err)
 		}
 	}
 	// The untimed diploma has no such rule.
-	attempt(kid, "diploma", 8, 3, false)
-	attempt(kid, "diploma", 8, 3, false)
-	if _, err := attempt(kid, "diploma", 8, 0, false); err != nil {
+	attempt(kid, "diploma", 4, 3, false)
+	attempt(kid, "diploma", 4, 3, false)
+	if _, err := attempt(kid, "diploma", 4, 0, false); err != nil {
 		t.Fatalf("third diploma attempt: %v", err)
 	}
 
-	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || *res.Round.Passed || res.PractiseLeft != 0 || left(6) != 0 {
+	if res, err := attempt(kid, "sneldiploma", 2, 3, false); err != nil || *res.Round.Passed || res.PractiseLeft != 0 || left(2) != 0 {
 		t.Fatalf("first failed attempt: %+v %v", res, err)
 	}
-	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || res.PractiseLeft != 10 || left(6) != 10 {
+	if res, err := attempt(kid, "sneldiploma", 2, 3, false); err != nil || res.PractiseLeft != 10 || left(2) != 10 {
 		t.Fatalf("second failed attempt: %+v %v", res, err)
 	}
-	if _, err := attempt(kid, "sneldiploma", 6, 0, false); err == nil {
+	if _, err := attempt(kid, "sneldiploma", 2, 0, false); err == nil {
 		t.Fatal("third attempt without practice")
 	}
 	// Another table is still open, and so is the same table for a parent.
-	if res, err := attempt(kid, "sneldiploma", 7, 0, false); err != nil || !*res.Round.Passed {
+	if res, err := attempt(kid, "sneldiploma", 3, 0, false); err != nil || !*res.Round.Passed {
 		t.Fatalf("other table: %+v %v", res.Round, err)
 	}
-	attempt(par, "sneldiploma", 6, 3, false)
-	attempt(par, "sneldiploma", 6, 3, false)
-	if _, err := attempt(par, "sneldiploma", 6, 3, false); err != nil {
+	attempt(par, "sneldiploma", 2, 3, false)
+	attempt(par, "sneldiploma", 2, 3, false)
+	if _, err := attempt(par, "sneldiploma", 2, 3, false); err != nil {
 		t.Fatalf("parent: %v", err)
 	}
 	// Practice of another table does not count; nine right answers are not enough.
-	practise(7, 12)
-	practise(6, 9)
-	if left(6) != 1 {
-		t.Fatalf("after nine sums: %d left", left(6))
+	practise(3, 12)
+	practise(2, 9)
+	if left(2) != 1 {
+		t.Fatalf("after nine sums: %d left", left(2))
 	}
-	practise(6, 1)
-	if left(6) != 0 {
-		t.Fatalf("after ten sums: %d left", left(6))
+	practise(2, 1)
+	if left(2) != 0 {
+		t.Fatalf("after ten sums: %d left", left(2))
 	}
 	// Two new attempts; a stopped attempt with a wrong answer is one of them.
-	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || res.PractiseLeft != 0 {
+	if res, err := attempt(kid, "sneldiploma", 2, 3, false); err != nil || res.PractiseLeft != 0 {
 		t.Fatalf("attempt after practice: %+v %v", res, err)
 	}
-	if _, err := attempt(kid, "sneldiploma", 6, 1, true); err != nil || left(6) != 10 {
-		t.Fatalf("stopped attempt: %v, %d left", err, left(6))
+	if _, err := attempt(kid, "sneldiploma", 2, 1, true); err != nil || left(2) != 10 {
+		t.Fatalf("stopped attempt: %v, %d left", err, left(2))
 	}
 	// Practice after one failed attempt starts the count again.
-	practise(6, 10)
-	attempt(kid, "sneldiploma", 6, 3, false)
-	practise(6, 10)
-	if res, err := attempt(kid, "sneldiploma", 6, 3, false); err != nil || res.PractiseLeft != 0 {
+	practise(2, 10)
+	attempt(kid, "sneldiploma", 2, 3, false)
+	practise(2, 10)
+	if res, err := attempt(kid, "sneldiploma", 2, 3, false); err != nil || res.PractiseLeft != 0 {
 		t.Fatalf("attempt with practice in between: %+v %v", res, err)
 	}
 	// With the diploma there is nothing left to practise for.
-	if res, err := attempt(kid, "sneldiploma", 6, 0, false); err != nil || !*res.Round.Passed {
+	if res, err := attempt(kid, "sneldiploma", 2, 0, false); err != nil || !*res.Round.Passed {
 		t.Fatalf("passing: %+v %v", res.Round, err)
 	}
-	attempt(kid, "sneldiploma", 6, 3, false)
-	attempt(kid, "sneldiploma", 6, 3, false)
-	if left(6) != 0 {
-		t.Fatalf("practice asked for a diploma the child has: %d", left(6))
+	attempt(kid, "sneldiploma", 2, 3, false)
+	attempt(kid, "sneldiploma", 2, 3, false)
+	if left(2) != 0 {
+		t.Fatalf("practice asked for a diploma the child has: %d", left(2))
+	}
+}
+
+// The tables of 6, 7, 8 and 9 stay closed for a child until it passed the
+// Tafeltoets groep 4.
+func TestLockedTables(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "Database", "AM_DB.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	kid, _ := st.CreatePlayer(PlayerInput{Name: "Testkind", Groep: 5})
+	par, _ := st.CreatePlayer(PlayerInput{Name: "Ouder", Role: RoleParent, Pin: "4321"})
+	start := func(p Player, mode, settings string) error {
+		_, err := st.StartRound(p.ID, "tafels", mode, json.RawMessage(settings))
+		return err
+	}
+	locked := func(p Player) map[string]string {
+		pr, err := st.Progress(p.ID, "tafels")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pr.LockedTables
+	}
+	if got := locked(kid); len(got) != 4 || got["6"] != "toets4" || got["9"] != "toets4" || got["5"] != "" {
+		t.Fatalf("locked tables of a child: %v", got)
+	}
+	if got := locked(par); len(got) != 0 {
+		t.Fatalf("locked tables of a parent: %v", got)
+	}
+	for _, c := range []struct{ mode, settings string }{
+		{"reis", `{"tables":[2,6]}`}, {"jacht", `{"tables":[9]}`}, {"heks", `{"tables":[7],"story":"sterren"}`}, {"diploma", `{"table":8}`},
+	} {
+		if err := start(kid, c.mode, c.settings); err == nil {
+			t.Fatalf("%s with a closed table started: %s", c.mode, c.settings)
+		}
+		if err := start(par, c.mode, c.settings); err != nil {
+			t.Fatalf("a parent is never locked out: %s %s: %v", c.mode, c.settings, err)
+		}
+	}
+	if err := start(kid, "reis", `{"tables":[1,2,3,4,5,10]}`); err != nil {
+		t.Fatalf("the open tables: %v", err)
+	}
+	// The child passes the Tafeltoets groep 4: the tables open.
+	if _, err := st.db.Exec(`INSERT INTO rounds (player_id, subject, exercise, mode, settings, started, finished, correct, passed) VALUES (?, 'rekenen', 'tafels', 'toets4', '{}', ?, ?, 60, 1)`, kid.ID, now(), now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := locked(kid); len(got) != 0 {
+		t.Fatalf("locked tables after the test: %v", got)
+	}
+	if err := start(kid, "reis", `{"tables":[2,6]}`); err != nil {
+		t.Fatalf("an opened table: %v", err)
+	}
+	if err := start(kid, "diploma", `{"table":8}`); err != nil {
+		t.Fatalf("the diploma of an opened table: %v", err)
 	}
 }

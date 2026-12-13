@@ -13,7 +13,15 @@ are added over time.
 Today there is one exercise: **keersommen** (multiplication tables 1 to 10)
 with a unicorn theme:
 
-- choose which tables to practise (remembered per player);
+- choose which tables to practise (remembered per player). **The tables
+  of 6, 7, 8 and 9 stay closed for a child until it passed the Tafeltoets
+  groep 4** (`game.TableGates`: the tables a test adds open with the test
+  before it; `store.LockedTables`, in the progress as `locked_tables`),
+  so a child does not move on while the first tables are not mastered.
+  A closed table cannot be chosen, its diplomas are closed and
+  `store.StartRound` refuses a round that names it; `tablesOf(player,
+  progress)` leaves it out of an older choice. A parent profile is never
+  locked out;
 - the next sum of a game is picked in two steps (`makePicker` in
   `questions.ts`): first a table, then a sum of that table. A table whose
   sums still need work comes up more often than a mastered one, but only a

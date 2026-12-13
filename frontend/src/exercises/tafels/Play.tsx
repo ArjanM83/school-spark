@@ -50,7 +50,7 @@ export function TafelsPlay({ player, mode, onPlayer, story, nextStory, table }: 
 }
 
 function Round({ player, mode, progress, onPlayer, again, story, nextStory, table }: PlayProps & { progress: Progress; again: () => void }) {
-  const tables = table ? [table] : tablesOf(player)
+  const tables = table ? [table] : tablesOf(player, progress)
   // Practice for a diploma ends at that diploma: the first one of the table the player does not have yet.
   const diploma = table ? { table, mode: hasDiploma(progress, 'diploma', table) ? 'sneldiploma' : 'diploma' } : undefined
   // A story: the number of right answers at which each chapter ends.

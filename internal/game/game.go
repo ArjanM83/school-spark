@@ -151,6 +151,29 @@ func (t Toets) Need() []int {
 	return out
 }
 
+// TableGates tells which tables stay closed for a child, and which test
+// opens them: the tables a test adds to the tests before it open when the
+// test before it was passed. So the tables of 6, 7, 8 and 9 (new in the
+// Tafeltoets groep 5) open with the Tafeltoets groep 4, and a child does
+// not move on to them while the first tables are not mastered yet. The
+// tables of the first test are always open.
+func TableGates() map[int]string {
+	gates := map[int]string{}
+	seen := map[int]bool{}
+	for i, key := range ToetsKeys {
+		for _, tb := range Toetsen[key].Need() {
+			if seen[tb] {
+				continue
+			}
+			seen[tb] = true
+			if i > 0 {
+				gates[tb] = ToetsKeys[i-1]
+			}
+		}
+	}
+	return gates
+}
+
 // Diploma is a short test of one table, a step towards a Toets. Every
 // table has two: the "diploma" (no time limit, to show the child knows the
 // sums) and after that the "sneldiploma" (a roomy time limit, to show it
