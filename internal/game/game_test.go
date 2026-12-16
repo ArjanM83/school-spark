@@ -100,6 +100,24 @@ func TestMastery(t *testing.T) {
 	}
 }
 
+// TestRecentMS: the median of the latest five right answers, older right
+// answers count when there were mistakes in between, as on the time map.
+func TestRecentMS(t *testing.T) {
+	at := []Attempt{
+		{Item: "7x4", Correct: true, MS: 30000},
+		{Item: "7x4", Correct: true, MS: 9000}, {Item: "7x4", Correct: false, MS: 4000}, {Item: "7x4", Correct: true, MS: 2000},
+		{Item: "7x4", Correct: false, MS: 3000}, {Item: "7x4", Correct: true, MS: 1800}, {Item: "7x4", Correct: true, MS: 2600},
+		{Item: "8x4", Correct: false, MS: 6000},
+		{Item: "2x4", Correct: true, MS: 2000}, {Item: "2x4", Correct: true, MS: 3000},
+	}
+	cells := Mastery(at)
+	for item, want := range map[string]int64{"7x4": 2600, "8x4": 0, "2x4": 2500} {
+		if got := cells[item].RecentMS; got != want {
+			t.Errorf("%s: recent_ms %d want %d", item, got, want)
+		}
+	}
+}
+
 func TestUnicornsOrdered(t *testing.T) {
 	seen := map[string]bool{}
 	for i, u := range Unicorns {

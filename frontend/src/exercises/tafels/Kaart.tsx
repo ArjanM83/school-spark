@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Loading, StarCount, TopBar } from '../../components/common'
 import { api, type Cell, type Level, type Player, type Progress } from '../../lib/api'
 import { go } from '../../lib/router'
-import { parseItem, trickyList } from './questions'
+import { parseItem } from './questions'
 import { tablesOf } from './Setup'
 
 const LEVELS: { key: Level; label: string; text: string }[] = [
@@ -63,7 +63,7 @@ export function TafelKaart({ player }: { player: Player }) {
                       key={`${a}x${t}`}
                       className={`kg-cell ${lvl} ${active ? '' : 'dim'} ${sel?.item === `${a}x${t}` ? 'sel' : ''}`}
                       title={`${a} × ${t} = ${a * t}`}
-                      onClick={() => setSel(c ?? { item: `${a}x${t}`, attempts: 0, correct: 0, recent: [], avg_ms: 0, level: 'nieuw' })}
+                      onClick={() => setSel(c ?? { item: `${a}x${t}`, attempts: 0, correct: 0, recent: [], avg_ms: 0, recent_ms: 0, level: 'nieuw' })}
                     >
                       {a * t}
                     </button>
@@ -99,7 +99,7 @@ export function TafelKaart({ player }: { player: Player }) {
                 })}
               </div>
             )}
-            {trickyList(tables, progress.tricky).length > 0 && (
+            {tables.length > 0 && (
               <button className="big-btn pink full" onClick={() => go(`p/${player.id}/rekenen/tafels/spel/lastig`)}>Oefen de lastige sommen van jouw tafels</button>
             )}
           </div>

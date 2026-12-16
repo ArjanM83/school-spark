@@ -33,16 +33,20 @@ type Cell struct {
 	// Recent holds the latest answers, newest first (true is right).
 	Recent []bool `json:"recent"`
 	// AvgMS is the average time of the recent right answers (0 if none).
-	AvgMS int64  `json:"avg_ms"`
-	Level string `json:"level"`
-	Last  string `json:"last,omitempty"`
+	AvgMS int64 `json:"avg_ms"`
+	// RecentMS is the median time of the latest (up to 5) right answers,
+	// the time the parent's time map shows (0 if never right).
+	RecentMS int64  `json:"recent_ms"`
+	Level    string `json:"level"`
+	Last     string `json:"last,omitempty"`
 }
 
 // Mastery builds a cell per item from attempts in the order they were
 // given (oldest first).
 func Mastery(attempts []Attempt) map[string]*Cell {
 	cells := map[string]*Cell{}
-	ms := map[string][]int64{} // recent right answer times, newest first
+	ms := map[string][]int64{}    // recent right answer times, newest first
+	right := map[string][]int64{} // the latest right answer times, newest first
 	for i := len(attempts) - 1; i >= 0; i-- {
 		at := attempts[i]
 		c := cells[at.Item]
@@ -53,6 +57,9 @@ func Mastery(attempts []Attempt) map[string]*Cell {
 		c.Attempts++
 		if at.Correct {
 			c.Correct++
+		}
+		if at.Correct && len(right[at.Item]) < recentWindow {
+			right[at.Item] = append(right[at.Item], at.MS)
 		}
 		if len(c.Recent) < recentWindow {
 			c.Recent = append(c.Recent, at.Correct)
@@ -69,9 +76,25 @@ func Mastery(attempts []Attempt) map[string]*Cell {
 			}
 			c.AvgMS = sum / int64(len(times))
 		}
+		c.RecentMS = Median(right[item])
 		c.Level = level(c)
 	}
 	return cells
+}
+
+// Median is the median of a list of times (the mean of the middle two for
+// an even count), 0 for none.
+func Median(v []int64) int64 {
+	if len(v) == 0 {
+		return 0
+	}
+	s := append([]int64(nil), v...)
+	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
+	n := len(s)
+	if n%2 == 1 {
+		return s[n/2]
+	}
+	return (s[n/2-1] + s[n/2]) / 2
 }
 
 func level(c *Cell) string {

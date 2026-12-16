@@ -3,7 +3,8 @@
 //   reis   Regenboogreis: 15 right answers to reach the castle; a wrong sum
 //          comes back a little later (once).
 //   jacht  Sterrenjacht: one minute, as many as possible.
-//   lastig Lastige sommen: 10 sums from the tricky list.
+//   lastig Lastige sommen: 10 sums of the chosen tables that are not yet
+//          fast and sure, worst first (lastigRound in questions.ts).
 //   heks, elf, eenhoorn   a story of one of the story worlds, in chapters;
 //          every chapter is a page of the story and then a few sums. A
 //          wrong sum comes back as in reis.
@@ -16,7 +17,7 @@ import { setPresence } from '../../lib/presence'
 import { confetti } from '../../lib/confetti'
 import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
-import { comfort, makePicker, praise, trickyList, type Sum } from './questions'
+import { comfort, lastigRound, makePicker, praise, type Sum } from './questions'
 import { tablesOf } from './Setup'
 import { diplomaRoute, hasDiploma } from './Diploma'
 import { ChapterBar, Night, StoryPage } from './heks/Story'
@@ -25,7 +26,6 @@ import { storyRoute, storySums, worldOf, type Story } from './heks/stories'
 const MODE_TITLES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', heks: 'Heksenbos', elf: 'Elfendorp', eenhoorn: 'Eenhoornvallei' }
 const REIS_GOAL = 15
 const JACHT_MS = 60_000
-const LASTIG_COUNT = 10
 
 type Feedback = null | { good: true; points: number; word: string } | { good: false; expected: number; word: string }
 type Logged = { s: Sum; given: string; correct: boolean }
@@ -46,26 +46,7 @@ export function TafelsPlay({ player, mode, onPlayer, story, nextStory, table }: 
   }, [player.id, run]) // eslint-disable-line react-hooks/exhaustive-deps
   useWaiting(!round)
   if (!round) return null
-  // Lastige sommen asks only the tricky sums of the chosen tables; when
-  // there are none (any more), say so instead of starting an empty round.
-  if (mode === 'lastig' && trickyList(tablesOf(player, round.progress), round.progress.tricky).length === 0) {
-    return <NoTricky player={player} />
-  }
   return <Round key={round.run} player={player} mode={mode} story={story} nextStory={nextStory} table={table} progress={round.progress} onPlayer={onPlayer} again={() => setRun(run + 1)} />
-}
-
-function NoTricky({ player }: { player: Player }) {
-  const back = () => go(`p/${player.id}/rekenen/tafels`)
-  return (
-    <div className="page narrow">
-      <TopBar back={back} title="Lastige sommen" />
-      <div className="card center">
-        <h2>Geen lastige sommen!</h2>
-        <p className="muted">In jouw tafels zijn er nu geen sommen die nog moeilijk zijn. Goed bezig!</p>
-        <button className="big-btn pink" onClick={back}>Kies een ander spel</button>
-      </div>
-    </div>
-  )
 }
 
 function Round({ player, mode, progress, onPlayer, again, story, nextStory, table }: PlayProps & { progress: Progress; again: () => void }) {
@@ -83,12 +64,7 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
   const theme = world?.theme ?? ''
   const hx = story ? `hx-page ${theme}` : ''
   const picker = useMemo(() => makePicker(tables, progress.cells), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const lastigList = useMemo(() => {
-    const list = trickyList(tables, progress.tricky).slice(0, LASTIG_COUNT)
-    const out: Sum[] = []
-    for (let i = 0; list.length > 0 && out.length < LASTIG_COUNT; i++) out.push(list[i % list.length])
-    return out
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const lastigList = useMemo(() => lastigRound(tables, progress.cells), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [phase, setPhase] = useState<'count' | 'story' | 'play' | 'done'>(story ? 'story' : 'count')
   const [chapter, setChapter] = useState(0)

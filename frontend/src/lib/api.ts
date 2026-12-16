@@ -44,6 +44,7 @@ export type Cell = {
   correct: number
   recent: boolean[]
   avg_ms: number
+  recent_ms: number // median time of the latest (up to 5) right answers, 0 if never right
   level: Level
   last?: string
 }

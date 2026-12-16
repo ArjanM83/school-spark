@@ -30,11 +30,20 @@ with a unicorn theme:
   come up more often (`WEIGHT` per mastery level);
 - three short games: **Regenboogreis** (15 right answers to reach the castle; a
   wrong sum comes back once a little later), **Sterrenjacht** (one minute, as
-  many as possible) and **Lastige sommen** (10 sums from the player's tricky
-  list, **only of the chosen tables**: `trickyList` in `questions.ts`; a
-  tricky sum of a table that is not chosen never comes up, and with none
-  in the chosen tables the game is closed and its route says so,
-  `NoTricky` in `Play.tsx`);
+  many as possible) and **Lastige sommen** (10 sums of the chosen tables,
+  `lastigRound` in `questions.ts`). A sum is tricky when it is not yet
+  fast and sure, that is not green on the parent's time map: level
+  lastig, a mistake among its latest answers, a recent time
+  (`recent_ms`, the median of the latest 5 right answers, the time the
+  time map shows) above 2.5 s, or never answered right. The tricky sums
+  come worst first, each once; with fewer than 10, a sum that stands out
+  (level lastig, or above 8 s) comes back, **at most 3 times in all**,
+  and the rest is filled with the slowest other sums of the chosen
+  tables. **The same sum never comes twice in a row** (`spread`: a copy
+  comes back after at least two other sums). A tricky sum of a table that
+  is not chosen never comes up. The game is always open: with nothing
+  tricky it asks the slowest sums. Before 16-12-2026 the game repeated
+  the tricky list until it had 10 sums, so one tricky sum came 10 times;
 - three **story worlds**, a card each under the games: the **Heksenbos**
   (mode `heks`, witch stories), the **Elfendorp** (mode `elf`, the elves
   of the Kerstman before Christmas) and the **Eenhoornvallei** (mode

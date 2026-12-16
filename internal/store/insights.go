@@ -25,9 +25,9 @@ type DayStat struct {
 	Day  string `json:"day"`
 	Week int    `json:"week,omitempty"`
 	Stat
-	Days    int         `json:"days,omitempty"` // practice days in the week
-	Rounds  int         `json:"rounds"`
-	Minutes float64     `json:"minutes"` // time in the rounds, see activeMinutes
+	Days    int     `json:"days,omitempty"` // practice days in the week
+	Rounds  int     `json:"rounds"`
+	Minutes float64 `json:"minutes"` // time in the rounds, see activeMinutes
 	// Between is the time in the app between the rounds (result, diploma,
 	// choosing the next game, the stal), see appMinutes.
 	Between float64     `json:"between"`
@@ -140,17 +140,7 @@ func stat(rows []row) Stat {
 	return s
 }
 
-func median(v []int64) int64 {
-	if len(v) == 0 {
-		return 0
-	}
-	c := append([]int64(nil), v...)
-	sort.Slice(c, func(i, j int) bool { return c[i] < c[j] })
-	if len(c)%2 == 1 {
-		return c[len(c)/2]
-	}
-	return (c[len(c)/2-1] + c[len(c)/2]) / 2
-}
+func median(v []int64) int64 { return game.Median(v) }
 
 // Insights builds the parent's view for a player and exercise.
 func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {

@@ -12,7 +12,7 @@ import { defaultTables } from '../registry'
 import { DiplomaStamp, TABLE_COLORS, diplomaRoute, hasDiploma } from './Diploma'
 import { Scene } from './heks/Scenes'
 import { WORLDS, storiesDone, storyRoute } from './heks/stories'
-import { trickyList } from './questions'
+import { trickyCount } from './questions'
 
 // lockedTables: the tables that are still closed for this player (6, 7, 8
 // and 9 until the Tafeltoets groep 4 is passed; the server decides).
@@ -67,7 +67,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
     update(tables.includes(t) ? tables.filter((x) => x !== t) : [...tables, t])
   }
 
-  const tricky = progress ? trickyList(tables, progress.tricky) : []
+  const tricky = progress ? trickyCount(tables, progress.cells) : 0
   const best = progress?.best ?? {}
   const none = tables.length === 0
   const start = (mode: string) => {
@@ -146,20 +146,18 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
           <div className="mode-text">Eén minuut! Hoeveel sterren vang jij? Snel antwoorden geeft extra punten.</div>
           {best.jacht ? <div className="mode-best">Record: {best.jacht}</div> : <div className="mode-best new">Nog niet gespeeld</div>}
         </button>
-        <button className="mode-card lastig" disabled={none || tricky.length === 0} onClick={() => start('lastig')}>
+        <button className="mode-card lastig" disabled={none} onClick={() => start('lastig')}>
           <div className="mode-art">
             <svg viewBox="0 0 120 70" width="150">
               <path d="M60 64 C20 40 18 12 40 10 C50 9 57 16 60 22 C63 16 70 9 80 10 C102 12 100 40 60 64 Z" fill="#ff6fae" stroke="#fff" strokeWidth="3" />
-              <text x="60" y="44" textAnchor="middle" fontSize="22" fontWeight="700" fill="#fff">{tricky.length || '0'}</text>
+              <text x="60" y="44" textAnchor="middle" fontSize="22" fontWeight="700" fill="#fff">{tricky}</text>
             </svg>
           </div>
           <div className="mode-title">Lastige sommen</div>
           <div className="mode-text">
-            {tricky.length > 0
-              ? `Oefen de ${tricky.length === 1 ? 'som' : `${tricky.length} sommen`} die nog moeilijk ${tricky.length === 1 ? 'is' : 'zijn'}. Dan worden ze makkelijk!`
-              : progress && progress.tricky.length > 0
-                ? 'Geen lastige sommen in jouw tafels. Goed bezig!'
-                : 'Nog geen lastige sommen. Speel eerst een Regenboogreis of Sterrenjacht.'}
+            {tricky > 0
+              ? `Oefen de ${tricky === 1 ? 'som' : `${tricky} sommen`} die nog moeilijk of langzaam ${tricky === 1 ? 'is' : 'zijn'}. Dan worden ze makkelijk!`
+              : 'Alles gaat al snel! Oefen je langzaamste sommen, dan worden ze nog sneller.'}
           </div>
           {best.lastig ? <div className="mode-best">Record: {best.lastig}</div> : <div className="mode-best new">Nog niet gespeeld</div>}
         </button>

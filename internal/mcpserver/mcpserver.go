@@ -21,8 +21,8 @@ import (
 const instructions = "Read-only view of School Spark, the practice game for primary school children. " +
 	"Players have a name and a school year (groep). Exercises are keyed ('tafels' = multiplication tables; " +
 	"item 'AxT' means A times the table of T, e.g. '3x7' = 3 x 7). Mastery levels per item: nieuw (never asked), " +
-	"lastig (mostly wrong lately), oefenen (some mistakes or slow), goed (right lately), super (right and fast). " +
-	"Modes: reis = Regenboogreis (15 right answers), jacht = Sterrenjacht (one minute), lastig = Lastige sommen (10 tricky items), " +
+	"lastig (mostly wrong lately), oefenen (some mistakes or slow), goed (right lately), super (right and fast); recent_ms of an item is the median time of its latest 5 right answers, as on the parent's time map. " +
+	"Modes: reis = Regenboogreis (15 right answers), jacht = Sterrenjacht (one minute), lastig = Lastige sommen (10 sums of the chosen tables that are not yet fast and sure, worst first; a sum that stands out comes at most 3 times, the rest is filled with the slowest sums), " +
 	"heks = Heksenbos, elf = Elfendorp and eenhoorn = Eenhoornvallei (the three story lines: a story about a witch, " +
 	"Christmas elves or unicorns in five chapters with 16 right answers; the round's settings name the story, " +
 	"and get_progress shows per story how often it was finished), " +
