@@ -146,10 +146,10 @@ function Routes({ route }: { route: string[] }) {
   return <Start />
 }
 
-// The start page forgets an opened pin profile.
+// The start page. An opened pin profile stays open on this device (see auth
+// in lib/api.ts) until it is locked on its home page.
 function Start() {
   useEffect(() => {
-    auth.clear()
     clearPresence()
   }, [])
   return <Players />
@@ -183,7 +183,7 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
   useEffect(() => {
     if (!knownPlayer(id)) api.player(id).then(setPlayerState).catch(() => setMissing(true))
   }, [id])
-  // The server no longer knows the token (restart, 12 hours): ask the pin again.
+  // The server no longer knows the token (locked elsewhere, new pin): ask the pin again.
   useEffect(() => {
     const on = () => setUnlocked((n) => n + 1)
     window.addEventListener('auth-lost', on)

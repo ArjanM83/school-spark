@@ -157,7 +157,9 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
           <div className="mode-text">
             {tricky.length > 0
               ? `Oefen de ${tricky.length === 1 ? 'som' : `${tricky.length} sommen`} die nog moeilijk ${tricky.length === 1 ? 'is' : 'zijn'}. Dan worden ze makkelijk!`
-              : 'Nog geen lastige sommen. Speel eerst een Regenboogreis of Sterrenjacht.'}
+              : progress && progress.tricky.length > 0
+                ? 'Geen lastige sommen in jouw tafels. Goed bezig!'
+                : 'Nog geen lastige sommen. Speel eerst een Regenboogreis of Sterrenjacht.'}
           </div>
           {best.lastig ? <div className="mode-best">Record: {best.lastig}</div> : <div className="mode-best new">Nog niet gespeeld</div>}
         </button>

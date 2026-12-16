@@ -1,9 +1,9 @@
 // A player's home: pick a subject (rekenen, taal), and per subject the
 // exercises of the player's groep.
 import { Avatar, StarCount, TopBar } from '../components/common'
-import { Eye, Gear, MapIcon, Trophy } from '../components/Icons'
+import { Eye, Gear, Lock, MapIcon, Trophy } from '../components/Icons'
 import { exercisesFor, SUBJECTS, type SubjectKey } from '../exercises/registry'
-import type { Player } from '../lib/api'
+import { auth, type Player } from '../lib/api'
 import { go } from '../lib/router'
 import { sfx } from '../lib/sound'
 
@@ -11,7 +11,18 @@ export function PlayerHome({ player }: { player: Player }) {
   const ouder = player.role === 'ouder'
   return (
     <div className="page">
-      <TopBar back={() => go('')} right={<StarCount n={player.stars} />} />
+      <TopBar
+        back={() => go('')}
+        right={<>
+          {/* A pin profile stays open on this device until it is locked here. */}
+          {player.locked && (
+            <button className="icon-btn" title="Vergrendel op dit apparaat" onClick={async () => { sfx.tap(); await auth.lock(player.id); go('') }}>
+              <Lock size={26} />
+            </button>
+          )}
+          <StarCount n={player.stars} />
+        </>}
+      />
       <div className="greeting">
         <button className="avatar-btn" onClick={() => go(`p/${player.id}/stal`)} title="Mijn eenhoorns">
           <Avatar k={player.avatar} size={130} />

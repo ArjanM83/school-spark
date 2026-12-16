@@ -31,7 +31,10 @@ with a unicorn theme:
 - three short games: **Regenboogreis** (15 right answers to reach the castle; a
   wrong sum comes back once a little later), **Sterrenjacht** (one minute, as
   many as possible) and **Lastige sommen** (10 sums from the player's tricky
-  list);
+  list, **only of the chosen tables**: `trickyList` in `questions.ts`; a
+  tricky sum of a table that is not chosen never comes up, and with none
+  in the chosen tables the game is closed and its route says so,
+  `NoTricky` in `Play.tsx`);
 - three **story worlds**, a card each under the games: the **Heksenbos**
   (mode `heks`, witch stories), the **Elfendorp** (mode `elf`, the elves
   of the Kerstman before Christmas) and the **Eenhoornvallei** (mode
@@ -121,7 +124,15 @@ with a unicorn theme:
   child that passed the test before. The tables are shown in the order 1 to 10
   (`game.DiplomaPath`); the child picks freely. `ExamRound` in
   `Toets.tsx` plays tests and diplomas alike;
-- a **parent profile** (`role = 'ouder'`, with a pin): plays every game on
+- a **parent profile** (`role = 'ouder'`, with a pin). **The pin is asked
+  once per device**: the token stays in `localStorage` (`auth` in
+  `lib/api.ts`, one token per pin profile, all sent as `X-Token`, comma
+  separated) and the server keeps the sessions in the database
+  (`store/sessions.go`, only a hash of the token), so the profile stays
+  open on the start page, after closing the app and over a restart. It
+  closes when it is locked on that device (the lock button on its home
+  page), when its pin is changed (every other device), or after a year
+  without use (`store.SessionIdle`). A parent profile plays every game on
   its own, is left out of the scoreboard, and opens an overview of the
   children: live (what they do and the current sum, from presence pings
   every page change, question and 15 s), insights (per day, per table, per

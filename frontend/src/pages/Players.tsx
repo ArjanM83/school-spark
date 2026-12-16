@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Avatar, Loading, Modal, StarCount, TopBar, useUnicorn } from '../components/common'
 import { Unicorn } from '../components/Unicorn'
 import { Lock, Trophy } from '../components/Icons'
-import { api, type Player } from '../lib/api'
+import { api, auth, type Player } from '../lib/api'
 import { go } from '../lib/router'
 import { sfx } from '../lib/sound'
 
@@ -42,7 +42,7 @@ export function Players() {
               <div className="player-name">{p.name}</div>
               <div className="player-meta">
                 {p.role === 'ouder' ? <span className="groep-badge ouder">Ouder</span> : <span className="groep-badge">Groep {p.groep}</span>}
-                {p.locked ? <Lock size={24} /> : <StarCount n={p.stars} />}
+                {p.locked && !auth.has(p.id) ? <Lock size={24} /> : <StarCount n={p.stars} />}
               </div>
             </button>
           ))}

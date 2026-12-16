@@ -76,12 +76,11 @@ export function makePicker(tables: number[], cells: Cell[], random: () => number
   }
 }
 
-// trickyList: the tricky sums (worst first) within the chosen tables; when
-// there are none there, the tricky sums of every table.
+// trickyList: the tricky sums (worst first) of the chosen tables only. A
+// tricky sum of a table that is not chosen never comes up: with none in the
+// chosen tables the list is empty and the game Lastige sommen is closed.
 export function trickyList(tables: number[], tricky: Cell[]): Sum[] {
-  const all = tricky.map((c) => parseItem(c.item))
-  const inside = all.filter((s) => tables.includes(s.t))
-  return inside.length > 0 ? inside : all
+  return tricky.map((c) => parseItem(c.item)).filter((s) => tables.includes(s.t))
 }
 
 const PRAISE = ['Super!', 'Knap!', 'Toppie!', 'Wauw!', 'Goed zo!', 'Fantastisch!', 'Yes!', 'Geweldig!', 'Magisch!', 'Prachtig!']

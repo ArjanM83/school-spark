@@ -1,8 +1,6 @@
 package api
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -18,52 +16,33 @@ import (
 // ---- pin sessions ---------------------------------------------------------------
 //
 // A player with a pin (the parent profile) is opened with the pin; the
-// server then hands out a token that the GUI sends as X-Token and keeps in
-// sessionStorage (kept on a reload, gone when the tab closes; going back to
-// the player list forgets it). Tokens live in the server's memory: after
-// sessionTTL or a restart the GUI gets "pincode nodig" and asks again.
+// server then hands out a token (store.NewSession). The GUI keeps the tokens
+// of the profiles opened on that device in localStorage and sends them all
+// as X-Token, comma separated. So a profile stays open on that device until
+// it is locked again there, its pin changes or it was not used for a year
+// (store.SessionIdle); the sessions are in the database and survive a
+// restart. Then the GUI gets "pincode nodig", asks /api/auth which tokens
+// still hold and asks for the pin again.
 
-type session struct {
-	player  int64
-	expires time.Time
-}
-
-var (
-	sessMu   sync.Mutex
-	sessions = map[string]session{}
-)
-
-const sessionTTL = 12 * time.Hour
-
-func newToken(playerID int64) string {
-	b := make([]byte, 24)
-	rand.Read(b)
-	t := hex.EncodeToString(b)
-	sessMu.Lock()
-	defer sessMu.Unlock()
-	now := time.Now()
-	for k, s := range sessions {
-		if now.After(s.expires) {
-			delete(sessions, k)
+// requestTokens are the tokens the request carries.
+func requestTokens(r *http.Request) []string {
+	var out []string
+	for _, t := range strings.Split(r.Header.Get("X-Token"), ",") {
+		if t = strings.TrimSpace(t); t != "" && len(out) < 8 {
+			out = append(out, t)
 		}
 	}
-	sessions[t] = session{player: playerID, expires: now.Add(sessionTTL)}
-	return t
+	return out
 }
 
-// tokenPlayer returns the player whose pin opened the request's token.
-func tokenPlayer(r *http.Request) (int64, bool) {
-	t := r.Header.Get("X-Token")
-	if t == "" {
-		return 0, false
+// tokenFor returns the request's token of a player ("" when it has none).
+func tokenFor(st *store.Store, r *http.Request, playerID int64) string {
+	for _, t := range requestTokens(r) {
+		if id, ok := st.SessionPlayer(t); ok && id == playerID {
+			return t
+		}
 	}
-	sessMu.Lock()
-	defer sessMu.Unlock()
-	s, ok := sessions[t]
-	if !ok || time.Now().After(s.expires) {
-		return 0, false
-	}
-	return s.player, true
+	return ""
 }
 
 var errLocked = errors.New("pincode nodig")
@@ -82,7 +61,7 @@ func guard(st *store.Store, w http.ResponseWriter, r *http.Request, playerID int
 	if !p.Locked {
 		return true
 	}
-	if id, ok := tokenPlayer(r); ok && id == playerID {
+	if tokenFor(st, r, playerID) != "" {
 		return true
 	}
 	forbidden(w, errLocked)
@@ -91,10 +70,11 @@ func guard(st *store.Store, w http.ResponseWriter, r *http.Request, playerID int
 
 // parent allows a request only with the token of a parent profile.
 func parent(st *store.Store, w http.ResponseWriter, r *http.Request) bool {
-	id, ok := tokenPlayer(r)
-	if ok {
-		if p, err := st.GetPlayer(id); err == nil && p.Role == store.RoleParent {
-			return true
+	for _, t := range requestTokens(r) {
+		if id, ok := st.SessionPlayer(t); ok {
+			if p, err := st.GetPlayer(id); err == nil && p.Role == store.RoleParent {
+				return true
+			}
 		}
 	}
 	forbidden(w, errLocked)
@@ -158,7 +138,39 @@ func registerOuder(mux *http.ServeMux, st *store.Store) {
 			forbidden(w, errors.New("verkeerde pincode"))
 			return
 		}
-		writeJSON(w, 200, map[string]string{"token": newToken(pid)})
+		token, err := st.NewSession(pid)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]string{"token": token})
+	})
+
+	// Lock a pin profile again on this device: its session ends.
+	mux.HandleFunc("POST /api/players/{id}/lock", func(w http.ResponseWriter, r *http.Request) {
+		pid, err := id(r)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if t := tokenFor(st, r, pid); t != "" {
+			if err := st.EndSession(t); err != nil {
+				fail(w, err)
+				return
+			}
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+
+	// Which of the request's tokens still open a profile: the players, in
+	// the order of the tokens (0 for a token that no longer holds).
+	mux.HandleFunc("GET /api/auth", func(w http.ResponseWriter, r *http.Request) {
+		out := []int64{}
+		for _, t := range requestTokens(r) {
+			id, _ := st.SessionPlayer(t)
+			out = append(out, id)
+		}
+		writeJSON(w, 200, map[string][]int64{"players": out})
 	})
 
 	mux.HandleFunc("PUT /api/players/{id}/presence", func(w http.ResponseWriter, r *http.Request) {

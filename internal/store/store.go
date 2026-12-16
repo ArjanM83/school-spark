@@ -100,6 +100,15 @@ var migrations = []string{
 		mime TEXT NOT NULL DEFAULT '',
 		updated TEXT NOT NULL
 	);`,
+	// 3: pin sessions in the database, so an opened pin profile stays open
+	// on a device for months and over a restart (see sessions.go).
+	`CREATE TABLE sessions (
+		token TEXT PRIMARY KEY,
+		player_id INTEGER NOT NULL REFERENCES players(id),
+		created INTEGER NOT NULL,
+		used INTEGER NOT NULL
+	);
+	CREATE INDEX sessions_player ON sessions(player_id);`,
 }
 
 // Open opens (and if needed creates or migrates) the database.

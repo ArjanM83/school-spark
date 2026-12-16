@@ -46,7 +46,26 @@ export function TafelsPlay({ player, mode, onPlayer, story, nextStory, table }: 
   }, [player.id, run]) // eslint-disable-line react-hooks/exhaustive-deps
   useWaiting(!round)
   if (!round) return null
+  // Lastige sommen asks only the tricky sums of the chosen tables; when
+  // there are none (any more), say so instead of starting an empty round.
+  if (mode === 'lastig' && trickyList(tablesOf(player, round.progress), round.progress.tricky).length === 0) {
+    return <NoTricky player={player} />
+  }
   return <Round key={round.run} player={player} mode={mode} story={story} nextStory={nextStory} table={table} progress={round.progress} onPlayer={onPlayer} again={() => setRun(run + 1)} />
+}
+
+function NoTricky({ player }: { player: Player }) {
+  const back = () => go(`p/${player.id}/rekenen/tafels`)
+  return (
+    <div className="page narrow">
+      <TopBar back={back} title="Lastige sommen" />
+      <div className="card center">
+        <h2>Geen lastige sommen!</h2>
+        <p className="muted">In jouw tafels zijn er nu geen sommen die nog moeilijk zijn. Goed bezig!</p>
+        <button className="big-btn pink" onClick={back}>Kies een ander spel</button>
+      </div>
+    </div>
+  )
 }
 
 function Round({ player, mode, progress, onPlayer, again, story, nextStory, table }: PlayProps & { progress: Progress; again: () => void }) {

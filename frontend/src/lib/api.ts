@@ -186,43 +186,65 @@ export type Insights = {
   recent_rounds: Round[]
 }
 
-// The token of an opened pin profile. Kept in sessionStorage, so a reload
-// keeps it (Safari on the iPhone reloads the page now and then, also as a
-// home screen app); it is gone when the tab or app is closed, and going back
-// to the player list forgets it. The server forgets tokens after 12 hours
-// and on a restart: then a request answers "pincode nodig" and the GUI asks
-// for the pin again (event 'auth-lost').
-type Token = { player: number; token: string; expires: number }
-const TOKEN_KEY = 'school-spark-token'
-const TOKEN_TTL = 12 * 60 * 60 * 1000
-function loadToken(): Token | null {
+// The tokens of the pin profiles opened on this device, by player id. Kept
+// in localStorage, so a profile stays open on this device: on the start
+// page, after closing the app and after a restart of the server. It closes
+// when it is locked here (auth.lock), when its pin is changed elsewhere, or
+// after a year without use; then a request answers "pincode nodig", the GUI
+// keeps only the tokens the server still knows (api/auth) and asks for the
+// pin again (event 'auth-lost').
+const TOKENS_KEY = 'school-spark-tokens'
+function loadTokens(): Record<string, string> {
   try {
-    const t = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null') as Token | null
-    return t && t.expires > Date.now() ? t : null
+    const t = JSON.parse(localStorage.getItem(TOKENS_KEY) || '{}')
+    return t && typeof t === 'object' ? (t as Record<string, string>) : {}
   } catch {
-    return null
+    return {}
   }
 }
-function saveToken(t: Token | null) {
+let tokens = loadTokens()
+function saveTokens() {
   try {
-    if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(t))
-    else sessionStorage.removeItem(TOKEN_KEY)
+    localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens))
   } catch {
-    // private mode without storage: the token stays in memory only
+    // private mode without storage: the tokens stay in memory only
   }
 }
-let token: Token | null = loadToken()
+const tokenHeader = () => Object.values(tokens).join(',')
 export const auth = {
-  get: () => token,
-  has: (playerId: number) => token?.player === playerId && token.expires > Date.now(),
-  set: (player: number, t: string) => { token = { player, token: t, expires: Date.now() + TOKEN_TTL }; saveToken(token) },
-  clear: () => { token = null; saveToken(null) },
+  has: (playerId: number) => !!tokens[playerId],
+  set: (playerId: number, t: string) => { tokens = { ...tokens, [playerId]: t }; saveTokens() },
+  // Lock a profile again on this device.
+  lock: async (playerId: number) => {
+    const t = tokens[playerId]
+    if (!t) return
+    await fetch(`api/players/${playerId}/lock`, { method: 'POST', headers: { 'X-Token': t } }).catch(() => {})
+    tokens = { ...tokens }
+    delete tokens[playerId]
+    saveTokens()
+  },
+}
+
+// A token no longer holds: keep the ones the server still knows.
+async function pruneTokens() {
+  const ids = Object.keys(tokens)
+  try {
+    const res = await fetch('api/auth', { headers: { 'X-Token': ids.map((id) => tokens[id]).join(',') } })
+    const data = (await res.json()) as { players: number[] }
+    const next: Record<string, string> = {}
+    ids.forEach((id, i) => { if (data.players[i] === Number(id)) next[id] = tokens[id] })
+    tokens = next
+  } catch {
+    tokens = {}
+  }
+  saveTokens()
+  window.dispatchEvent(new Event('auth-lost'))
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json'
-  if (token) headers['X-Token'] = token.token
+  if (Object.keys(tokens).length) headers['X-Token'] = tokenHeader()
   const res = await fetch(url, {
     method,
     headers,
@@ -231,10 +253,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const msg = (data as { error?: string }).error || `HTTP ${res.status}`
-    if (res.status === 403 && msg === 'pincode nodig' && token) {
-      auth.clear()
-      window.dispatchEvent(new Event('auth-lost'))
-    }
+    if (res.status === 403 && msg === 'pincode nodig' && Object.keys(tokens).length) await pruneTokens()
     throw new Error(msg)
   }
   return data as T

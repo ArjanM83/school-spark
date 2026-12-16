@@ -130,6 +130,13 @@ func Register(mux *http.ServeMux, st *store.Store) {
 			fail(w, err)
 			return
 		}
+		if in.Pin != "" {
+			// A new pin locks the profile on every other device.
+			if err := st.EndOtherSessions(pid, tokenFor(st, r, pid)); err != nil {
+				fail(w, err)
+				return
+			}
+		}
 		writeJSON(w, 200, p)
 		changed()
 	})

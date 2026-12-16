@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Loading, StarCount, TopBar } from '../../components/common'
 import { api, type Cell, type Level, type Player, type Progress } from '../../lib/api'
 import { go } from '../../lib/router'
-import { parseItem } from './questions'
+import { parseItem, trickyList } from './questions'
 import { tablesOf } from './Setup'
 
 const LEVELS: { key: Level; label: string; text: string }[] = [
@@ -21,7 +21,7 @@ export function TafelKaart({ player }: { player: Player }) {
   useEffect(() => {
     api.progress(player.id, 'tafels').then(setProgress).catch(() => {})
   }, [player.id])
-  const tables = tablesOf(player)
+  const tables = tablesOf(player, progress)
   if (!progress) return <Loading />
   const cells = new Map(progress.cells.map((c) => [c.item, c]))
   const inScope = progress.cells.filter((c) => tables.includes(parseItem(c.item).t))
@@ -99,8 +99,8 @@ export function TafelKaart({ player }: { player: Player }) {
                 })}
               </div>
             )}
-            {progress.tricky.length > 0 && (
-              <button className="big-btn pink full" onClick={() => go(`p/${player.id}/rekenen/tafels/spel/lastig`)}>Oefen de lastige sommen</button>
+            {trickyList(tables, progress.tricky).length > 0 && (
+              <button className="big-btn pink full" onClick={() => go(`p/${player.id}/rekenen/tafels/spel/lastig`)}>Oefen de lastige sommen van jouw tafels</button>
             )}
           </div>
           {progress.days.length > 0 && (
