@@ -1,19 +1,26 @@
-// Tafelkaart: every sum of the tables 1 to 10 coloured by how well it is
-// known, and the list of sums that are still tricky.
+// Tafelkaart: every sum of the tables 1 to 10 in the same colour as on the
+// parent's tijdkaart (shadeOf in questions.ts), without the time, and the
+// tricky sums of the chosen tables.
 import { useEffect, useState } from 'react'
 import { Loading, StarCount, TopBar } from '../../components/common'
-import { api, type Cell, type Level, type Player, type Progress } from '../../lib/api'
+import { api, type Cell, type Player, type Progress } from '../../lib/api'
 import { go } from '../../lib/router'
-import { parseItem } from './questions'
+import { missed, parseItem, shadeOf, trickySums, type Shade } from './questions'
 import { tablesOf } from './Setup'
 
-const LEVELS: { key: Level; label: string; text: string }[] = [
-  { key: 'super', label: 'Super', text: 'goed en snel' },
-  { key: 'goed', label: 'Goed', text: 'de laatste keren goed' },
-  { key: 'oefenen', label: 'Oefenen', text: 'soms fout, of nog langzaam' },
-  { key: 'lastig', label: 'Lastig', text: 'vaak fout' },
-  { key: 'nieuw', label: 'Nieuw', text: 'nog niet gedaan' },
+const SHADES: { key: Shade; label: string; text: string }[] = [
+  { key: 1, label: 'Snel', text: 'die weet je meteen' },
+  { key: 2, label: 'Bijna snel', text: 'nog een klein beetje oefenen' },
+  { key: 3, label: 'Langzaam', text: 'nog even oefenen' },
+  { key: 4, label: 'Heel langzaam', text: 'nog veel oefenen' },
+  { key: 0, label: 'Nieuw', text: 'nog niet goed gedaan' },
 ]
+
+// How many tricky sums the list shows; the worst come first.
+const LIST_MAX = 12
+
+const emptyCell = (item: string): Cell => ({ item, attempts: 0, correct: 0, recent: [], avg_ms: 0, recent_ms: 0, level: 'nieuw' })
+const look = (c: Cell) => `map-${shadeOf(c.recent_ms)} ${missed(c) ? 'miss' : ''}`
 
 export function TafelKaart({ player }: { player: Player }) {
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -24,9 +31,11 @@ export function TafelKaart({ player }: { player: Player }) {
   const tables = tablesOf(player, progress)
   if (!progress) return <Loading />
   const cells = new Map(progress.cells.map((c) => [c.item, c]))
-  const inScope = progress.cells.filter((c) => tables.includes(parseItem(c.item).t))
-  const known = inScope.filter((c) => c.level === 'goed' || c.level === 'super').length
+  const cellOf = (item: string) => cells.get(item) ?? emptyCell(item)
+  const tricky = trickySums(tables, progress.cells)
   const scopeSize = tables.length * 10
+  const known = scopeSize - tricky.length
+  const count = (k: Shade) => progress.cells.filter((c) => shadeOf(c.recent_ms) === k).length
   const pctRight = progress.answers > 0 ? Math.round((progress.correct / progress.answers) * 100) : 0
 
   return (
@@ -34,7 +43,7 @@ export function TafelKaart({ player }: { player: Player }) {
       <TopBar back={() => go(`p/${player.id}/rekenen/tafels`)} title={`Tafelkaart van ${player.name}`} right={<StarCount n={player.stars} />} />
       <div className="kaart-summary card">
         <div className="ks-big">
-          <b>{known}</b> van de <b>{scopeSize}</b> sommen van jouw tafels ken je al goed!
+          <b>{known}</b> van de <b>{scopeSize}</b> sommen van jouw tafels ken je al goed en snel!
         </div>
         <div className="ks-bar"><div style={{ width: `${scopeSize ? (known / scopeSize) * 100 : 0}%` }} /></div>
         <div className="ks-small">
@@ -56,14 +65,13 @@ export function TafelKaart({ player }: { player: Player }) {
                 <div key={`h${t}`} className={`kg-row ${active ? 'on' : ''}`}>tafel {t}</div>,
                 ...Array.from({ length: 10 }, (_, ai) => {
                   const a = ai + 1
-                  const c = cells.get(`${a}x${t}`)
-                  const lvl = c?.level ?? 'nieuw'
+                  const c = cellOf(`${a}x${t}`)
                   return (
                     <button
                       key={`${a}x${t}`}
-                      className={`kg-cell ${lvl} ${active ? '' : 'dim'} ${sel?.item === `${a}x${t}` ? 'sel' : ''}`}
+                      className={`kg-cell ${look(c)} ${active ? '' : 'dim'} ${sel?.item === c.item ? 'sel' : ''}`}
                       title={`${a} × ${t} = ${a * t}`}
-                      onClick={() => setSel(c ?? { item: `${a}x${t}`, attempts: 0, correct: 0, recent: [], avg_ms: 0, recent_ms: 0, level: 'nieuw' })}
+                      onClick={() => setSel(c)}
                     >
                       {a * t}
                     </button>
@@ -73,11 +81,12 @@ export function TafelKaart({ player }: { player: Player }) {
             })}
           </div>
           <div className="legend">
-            {LEVELS.map((l) => (
+            {SHADES.map((l) => (
               <span key={l.key} className="legend-item">
-                <span className={`kg-cell mini ${l.key}`} /> <b>{l.label}</b> {l.text} {progress.levels[l.key] ? `(${progress.levels[l.key]})` : ''}
+                <span className={`kg-cell mini map-${l.key}`} /> <b>{l.label}</b> {l.text} {l.key > 0 && count(l.key) > 0 ? `(${count(l.key)})` : ''}
               </span>
             ))}
+            <span className="legend-item"><span className="kg-cell mini map-1 miss" /> <b>Hoekje</b> pas nog een foutje</span>
           </div>
         </div>
 
@@ -85,22 +94,23 @@ export function TafelKaart({ player }: { player: Player }) {
           {sel && <CellInfo c={sel} />}
           <div className="card">
             <h3 className="side-title">Nog lastig</h3>
-            {progress.tricky.length === 0 ? (
-              <p className="muted">Er zijn nog geen lastige sommen. Goed bezig!</p>
+            {tricky.length === 0 ? (
+              <p className="muted">Er zijn geen lastige sommen meer in jouw tafels. Je kent ze allemaal. Knap hoor!</p>
             ) : (
               <div className="tricky-list">
-                {progress.tricky.slice(0, 12).map((c) => {
-                  const s = parseItem(c.item)
+                {tricky.slice(0, LIST_MAX).map((s) => {
+                  const c = cellOf(s.item)
                   return (
-                    <button key={c.item} className={`tricky-chip ${c.level}`} onClick={() => setSel(c)}>
+                    <button key={s.item} className={`tricky-chip ${look(c)}`} onClick={() => setSel(c)}>
                       {s.a} × {s.t} = <b>{s.a * s.t}</b>
                     </button>
                   )
                 })}
+                {tricky.length > LIST_MAX && <span className="tricky-more muted">en nog {tricky.length - LIST_MAX}</span>}
               </div>
             )}
             {tables.length > 0 && (
-              <button className="big-btn pink full" onClick={() => go(`p/${player.id}/rekenen/tafels/spel/lastig`)}>Oefen de lastige sommen van jouw tafels</button>
+              <button className="big-btn pink full" onClick={() => go(`p/${player.id}/rekenen/tafels/spel/lastig`)}>{tricky.length > 0 ? 'Oefen de lastige sommen van jouw tafels' : 'Maak je sommen nog sneller'}</button>
             )}
           </div>
           {progress.days.length > 0 && (
@@ -125,15 +135,15 @@ export function TafelKaart({ player }: { player: Player }) {
 
 function CellInfo({ c }: { c: Cell }) {
   const s = parseItem(c.item)
-  const level = LEVELS.find((l) => l.key === c.level)
+  const k = shadeOf(c.recent_ms)
   return (
-    <div className={`card cell-info ${c.level}`}>
+    <div className={`card cell-info map-${k}`}>
       <div className="ci-sum">{s.a} × {s.t} = {s.a * s.t}</div>
-      <div className="ci-level"><span className={`lvl-chip ${c.level}`}>{level?.label}</span></div>
+      <div className="ci-level"><span className={`lvl-chip map-${k}`}>{c.attempts > 0 && k === 0 ? 'Nog niet goed' : SHADES.find((l) => l.key === k)?.label}</span></div>
       {c.attempts > 0 ? (
         <>
           <div>{c.attempts} keer gedaan, {c.correct} keer goed.</div>
-          {c.avg_ms > 0 && <div>Gemiddeld {(c.avg_ms / 1000).toFixed(1).replace('.', ',')} seconden.</div>}
+          {c.recent_ms > 0 && <div>De laatste keren in {(c.recent_ms / 1000).toFixed(1).replace('.', ',')} seconden.</div>}
           <div className="ci-recent">
             {c.recent.map((r, i) => (
               <span key={i} className={r ? 'good' : 'bad'}>{r ? '✓' : '✗'}</span>

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar, Loading, StarCount, SuperStar, TopBar, formatDate, useWaiting } from '../components/common'
 import { Clock, Gift } from '../components/Icons'
 import { storyByKey, worldOf } from '../exercises/tafels/heks/stories'
-import { parseItem } from '../exercises/tafels/questions'
+import { missed, parseItem, shadeOf } from '../exercises/tafels/questions'
 import { api, klaarScore, secs, type DiplomaKind, type Insights, type ItemStat, type LivePlayer, type Player, type DayStat, type Round, type Stat, type ToetsInfo } from '../lib/api'
 import { go } from '../lib/router'
 
@@ -509,20 +509,11 @@ function roundedBar(x: number, y: number, w: number, h: number): string {
 // the time of the tests (2.5 s), yellow within that of the sneldiploma
 // (4.5 s), orange up to 8 s and red for the slowest (the same steps as the
 // speed bonus of the points). The time is in every cell, so the colour is
-// not the only sign; a dark corner marks recent mistakes.
+// not the only sign; a dark corner marks recent mistakes. The colours are
+// those of the child's tafelkaart (shadeOf in questions.ts).
 function TimeMap({ items }: { items: ItemStat[] }) {
   const [sel, setSel] = useState<ItemStat | null>(null)
   const by = new Map(items.map((i) => [i.item, i]))
-  // The colour follows the time as the cell shows it, in tenths of a second:
-  // "2,5" is always green.
-  const tenths = (ms: number) => Math.round(ms / 100)
-  const shade = (ms: number) => {
-    if (!ms) return 'var(--map-0)'
-    if (tenths(ms) <= 25) return 'var(--map-1)'
-    if (tenths(ms) <= 45) return 'var(--map-2)'
-    if (tenths(ms) <= 80) return 'var(--map-3)'
-    return 'var(--map-4)'
-  }
   return (
     <div className="card">
       <h3 className="side-title">Tijdkaart: hoe snel weet {items.length ? 'ze' : 'je'} elke som?</h3>
@@ -537,10 +528,9 @@ function TimeMap({ items }: { items: ItemStat[] }) {
               const a = ai + 1
               const it = by.get(`${a}x${t}`)
               const ms = it?.recent_ms ?? 0
-              const miss = it && it.recent && it.recent.some((r) => !r)
               return (
-                <button key={a} className={`tm-cell ${tenths(ms) > 80 ? 'dark' : ''} ${miss ? 'miss' : ''} ${sel?.item === `${a}x${t}` ? 'sel' : ''}`}
-                  style={{ background: shade(ms) }} onClick={() => setSel(it ?? null)} title={`${a} × ${t}`}>
+                <button key={a} className={`tm-cell ${shadeOf(ms) === 4 ? 'dark' : ''} ${missed(it) ? 'miss' : ''} ${sel?.item === `${a}x${t}` ? 'sel' : ''}`}
+                  style={{ background: `var(--map-${shadeOf(ms)})` }} onClick={() => setSel(it ?? null)} title={`${a} × ${t}`}>
                   {ms ? (ms / 1000).toFixed(1).replace('.', ',') : ''}
                 </button>
               )

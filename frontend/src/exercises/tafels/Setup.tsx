@@ -12,7 +12,7 @@ import { defaultTables } from '../registry'
 import { DiplomaStamp, TABLE_COLORS, diplomaRoute, hasDiploma } from './Diploma'
 import { Scene } from './heks/Scenes'
 import { WORLDS, storiesDone, storyRoute } from './heks/stories'
-import { trickyCount } from './questions'
+import { shadeOf, trickySums } from './questions'
 
 // lockedTables: the tables that are still closed for this player (6, 7, 8
 // and 9 until the Tafeltoets groep 4 is passed; the server decides).
@@ -67,7 +67,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
     update(tables.includes(t) ? tables.filter((x) => x !== t) : [...tables, t])
   }
 
-  const tricky = progress ? trickyCount(tables, progress.cells) : 0
+  const tricky = progress ? trickySums(tables, progress.cells).length : 0
   const best = progress?.best ?? {}
   const none = tables.length === 0
   const start = (mode: string) => {
@@ -262,11 +262,10 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         </span>
         {progress && progress.answers > 0 && (
           <span className="kaart-mini">
-            {(['super', 'goed', 'oefenen', 'lastig'] as const).map((l) =>
-              progress.levels[l] ? (
-                <span key={l} className={`lvl-chip ${l}`}>{progress.levels[l]}</span>
-              ) : null,
-            )}
+            {([1, 2, 3, 4] as const).map((k) => {
+              const n = progress.cells.filter((c) => shadeOf(c.recent_ms) === k).length
+              return n > 0 ? <span key={k} className={`lvl-chip map-${k}`}>{n}</span> : null
+            })}
           </span>
         )}
       </button>

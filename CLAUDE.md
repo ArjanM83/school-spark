@@ -96,8 +96,14 @@ with a unicorn theme:
 - stars unlock collectible unicorns (the "stal"); the player picks one as
   avatar;
 - a scoreboard (stars per player, top 10 per game);
-- a **tafelkaart**: all 100 sums coloured by mastery (nieuw, lastig,
-  oefenen, goed, super), and the list of tricky sums;
+- a **tafelkaart**: all 100 sums in **the same colours as the parent's time
+  map** (`shadeOf` in `questions.ts`, by `recent_ms`; `--map-0` to
+  `--map-4` in `app.css`; the dark corner is a recent mistake), without the
+  times, so child and parent see the same map. Its list "Nog lastig" holds
+  only sums of the chosen tables, the same ones as the game Lastige sommen
+  (`trickySums`), and says so when there are none. The mastery levels
+  (nieuw, lastig, oefenen, goed, super) still steer the picker and the
+  parent's lists, but the child no longer sees them;
 - **tafeltoetsen** (`toets4`, `toets5`, the last game cards of keersommen): a
   fixed shuffled list of 60 sums made by the server, a time limit per sum
   (2.5 s) and a number of mistakes allowed (default 0). **The time per

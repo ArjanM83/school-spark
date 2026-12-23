@@ -76,6 +76,30 @@ export function makePicker(tables: number[], cells: Cell[], random: () => number
   }
 }
 
+// The colour of a sum on the maps, by its recent time (recent_ms): 1 green
+// (within the time of the tests), 2 yellow (within that of the
+// sneldiploma), 3 orange, 4 red, 0 not answered right yet. The child's
+// tafelkaart and the parent's tijdkaart use the same steps, and the same
+// colours (--map-0 to --map-4 in app.css).
+export type Shade = 0 | 1 | 2 | 3 | 4
+const FAST_MS = 2500
+const NEAR_MS = 4500
+const BAD_MS = 8000
+
+// tenths: the time as the time map shows it ("2,5" is green).
+const tenths = (ms: number) => Math.round(ms / 100)
+
+export function shadeOf(ms: number): Shade {
+  if (!ms) return 0
+  if (tenths(ms) <= tenths(FAST_MS)) return 1
+  if (tenths(ms) <= tenths(NEAR_MS)) return 2
+  if (tenths(ms) <= tenths(BAD_MS)) return 3
+  return 4
+}
+
+// missed: a mistake among the latest answers, the dark corner on the maps.
+export const missed = (c?: { recent?: boolean[] | null }): boolean => !!c?.recent?.some((r) => !r)
+
 // The game Lastige sommen: LASTIG_COUNT sums of the chosen tables.
 //
 // A sum is tricky when it is not yet fast and sure, that is not green on
@@ -88,13 +112,8 @@ export function makePicker(tables: number[], cells: Cell[], random: () => number
 // rest is filled with the slowest of the other sums. The same sum never
 // comes twice in a row: copies are spread over the round (spread).
 export const LASTIG_COUNT = 10
-const FAST_MS = 2500
-const BAD_MS = 8000
 const MAX_COPIES = 3
 const GAP = 3 // a copy comes back after at least GAP - 1 other sums
-
-// tenths: the time as the time map shows it ("2,5" is green).
-const tenths = (ms: number) => Math.round(ms / 100)
 
 type Need = { s: Sum; group: number; ms: number; bad: boolean }
 
@@ -110,19 +129,20 @@ function needs(tables: number[], cells: Cell[]): Need[] {
       const c = by.get(s.item)
       const ms = c?.recent_ms ?? 0
       const group = c?.level === 'lastig' ? 0
-        : c?.recent.some((r) => !r) ? 1
-        : ms > 0 && tenths(ms) > tenths(FAST_MS) ? 2
+        : missed(c) ? 1
+        : shadeOf(ms) > 1 ? 2
         : ms === 0 ? 3
         : 4
-      out.push({ s, group, ms, bad: c?.level === 'lastig' || tenths(ms) > tenths(BAD_MS) })
+      out.push({ s, group, ms, bad: c?.level === 'lastig' || shadeOf(ms) === 4 })
     }
   }
   return out.sort((x, y) => x.group - y.group || y.ms - x.ms || x.s.t - y.s.t || x.s.a - y.s.a)
 }
 
-// trickyCount: how many sums of the chosen tables are tricky.
-export function trickyCount(tables: number[], cells: Cell[]): number {
-  return needs(tables, cells).filter((n) => n.group < 4).length
+// trickySums: the tricky sums of the chosen tables, most need first. The
+// game and the list on the tafelkaart use the same ones.
+export function trickySums(tables: number[], cells: Cell[]): Sum[] {
+  return needs(tables, cells).filter((n) => n.group < 4).map((n) => n.s)
 }
 
 // lastigRound: the sums of one round of Lastige sommen. A chosen table has
