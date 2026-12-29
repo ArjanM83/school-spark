@@ -26,6 +26,8 @@ type Progress struct {
 	Diplomas map[string]map[string]DiplomaStand `json:"diplomas"`
 	// Stories: per story key how often the player finished it.
 	Stories map[string]StoryStand `json:"stories"`
+	// Mazes: how many mazes (levels) the player finished.
+	Mazes int `json:"mazes"`
 	// LockedTables: the tables the player may not practise yet ("6"), each
 	// with the key of the test that opens it (Store.LockedTables).
 	LockedTables map[string]string `json:"locked_tables"`
@@ -118,6 +120,10 @@ func (s *Store) Progress(playerID int64, exercise string) (Progress, error) {
 		return out, err
 	}
 	if out.Stories, err = s.StoryStands(playerID, exercise); err != nil {
+		return out, err
+	}
+	if err := s.db.QueryRow(`SELECT COALESCE(MAX(json_extract(settings, '$.level')), 0) FROM rounds
+		WHERE player_id = ? AND exercise = ? AND mode = ? AND finished IS NOT NULL AND correct > 0`, playerID, exercise, game.MazeMode).Scan(&out.Mazes); err != nil {
 		return out, err
 	}
 	if out.LockedTables, err = s.LockedTables(p, exercise); err != nil {

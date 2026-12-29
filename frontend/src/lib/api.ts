@@ -85,6 +85,7 @@ export type Progress = {
   diplomas: Record<string, Record<string, DiplomaStand>>
   // per story (of the modes "heks", "elf" and "eenhoorn") that the player finished
   stories: Record<string, StoryStand>
+  mazes?: number // how many mazes of the Doolhof the player finished
   // the tables the player may not practise yet ("6"), each with the key of
   // the test that opens it; empty for a parent
   locked_tables?: Record<string, string>
@@ -297,9 +298,25 @@ export const api = {
   deletePlayer: (id: number) => call<{ ok: boolean }>('DELETE', `api/players/${id}`).then((r) => (known.delete(id), r)),
   progress: (id: number, exercise: string) => call<Progress>('GET', `api/players/${id}/progress?exercise=${exercise}`),
   startRound: (r: { player_id: number; exercise: string; mode: string; settings: unknown }) => call<Round>('POST', 'api/rounds', r),
-  answer: (roundId: number, a: { item: string; given: string; ms: number }) => call<AnswerResult>('POST', `api/rounds/${roundId}/answers`, a),
+  answer: (roundId: number, a: { item: string; given: string; ms: number; seq?: number }) => call<AnswerResult>('POST', `api/rounds/${roundId}/answers`, a),
   finish: (roundId: number) => call<FinishResult>('POST', `api/rounds/${roundId}/finish`),
   scoreboard: (exercise: string) => call<Scoreboard>('GET', `api/scoreboard?exercise=${exercise}`),
+}
+
+// insist tries a call again when the network fails (not when the server says
+// no): a phone drops a request when the player looks at another app. An
+// answer that is sent like this has its number in the round (seq), so the
+// server never stores it twice.
+export async function insist<T>(f: () => Promise<T>): Promise<T> {
+  for (const ms of [500, 1500, 3000]) {
+    try {
+      return await f()
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e
+      await new Promise((r) => window.setTimeout(r, ms))
+    }
+  }
+  return f()
 }
 
 // points mirrors game.Points in Go; only used when the server cannot be reached.

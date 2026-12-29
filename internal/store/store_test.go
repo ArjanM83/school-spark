@@ -503,3 +503,45 @@ func TestLockedTables(t *testing.T) {
 		t.Fatalf("the diploma of an opened table: %v", err)
 	}
 }
+
+func TestMazes(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "Database", "AM_DB.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	p, _ := st.CreatePlayer(PlayerInput{Name: "Testkind", Groep: 4})
+	for _, bad := range []string{`{}`, `{"level":0}`, `{"level":"x"}`} {
+		if _, err := st.StartRound(p.ID, "tafels", "doolhof", json.RawMessage(bad)); err == nil {
+			t.Errorf("settings %s: a maze without a level was started", bad)
+		}
+	}
+	mazes := func() int {
+		prog, err := st.Progress(p.ID, "tafels")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return prog.Mazes
+	}
+	for level := 1; level <= 2; level++ {
+		r, err := st.StartRound(p.ID, "tafels", "doolhof", json.RawMessage(fmt.Sprintf(`{"tables":[2],"level":%d}`, level)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Sent twice (the network failed), stored once.
+		for range 2 {
+			if _, err := st.AnswerOnce(r.ID, "3x2", "6", 2000, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := mazes(); got != level-1 {
+			t.Errorf("a maze that is not finished counts: %d", got)
+		}
+		if fin, err := st.FinishRound(r.ID); err != nil || fin.Round.Correct != 1 {
+			t.Fatalf("finish: %+v %v", fin, err)
+		}
+		if got := mazes(); got != level {
+			t.Errorf("mazes %d, want %d", got, level)
+		}
+	}
+}

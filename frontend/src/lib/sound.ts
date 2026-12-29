@@ -19,7 +19,8 @@ function audio(): AudioContext | null {
     if (!AC) return null
     ctx = new AC()
   }
-  if (ctx.state === 'suspended') ctx.resume()
+  // After a call or a locked phone an iPhone says 'interrupted'.
+  if (ctx.state !== 'running') ctx.resume().catch(() => {})
   return ctx
 }
 
@@ -97,6 +98,14 @@ export const sfx = {
   magic: () => {
     ;[784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.07, 0.3, 'sine', 0.08))
     tone(2637, 0.4, 0.5, 'triangle', 0.04)
+  },
+  // Doolhof: an animal is found, a gem is found.
+  found: () => {
+    ;[784, 1046.5, 1318.5, 1568].forEach((f, i) => tone(f, i * 0.07, 0.22, 'triangle', 0.13))
+    tone(2093, 0.3, 0.4, 'sine', 0.06, 2637)
+  },
+  gem: () => {
+    ;[1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.05, 0.25, 'sine', 0.07))
   },
   end: () => {
     ;[392, 523.25, 659.25].forEach((f, i) => tone(f, i * 0.1, 0.3, 'triangle', 0.12))

@@ -39,6 +39,7 @@ func TestPointsAndStars(t *testing.T) {
 		{"lastig", 10, 0, 3}, {"lastig", 10, 2, 2}, {"lastig", 10, 3, 1},
 		{"heks", 16, 1, 3}, {"heks", 16, 4, 2}, {"heks", 16, 5, 1},
 		{"elf", 16, 0, 3}, {"eenhoorn", 16, 5, 1},
+		{"doolhof", 18, 2, 3}, {"doolhof", 18, 5, 2}, {"doolhof", 18, 6, 1}, {"doolhof", 0, 2, 0},
 	}
 	for _, c := range cases {
 		if got := Stars(c.mode, c.correct, c.mistakes); got != c.want {

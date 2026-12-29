@@ -8,7 +8,7 @@
 //   heks, elf, eenhoorn   a story of one of the story worlds, in chapters;
 //          every chapter is a page of the story and then a few sums. A
 //          wrong sum comes back as in reis.
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, SuperStar, TopBar, useUnicorn, useWaiting } from '../../components/common'
 import { Unicorn } from '../../components/Unicorn'
 import { Clock, Rainbow } from '../../components/Icons'
@@ -28,7 +28,7 @@ const REIS_GOAL = 15
 const JACHT_MS = 60_000
 
 type Feedback = null | { good: true; points: number; word: string } | { good: false; expected: number; word: string }
-type Logged = { s: Sum; given: string; correct: boolean }
+export type Logged = { s: Sum; given: string; correct: boolean }
 // The story after this one, for the button on the result page.
 type NextStory = { title: string; start: () => void }
 // table: a round with the sums of this table only, to practise for its diploma.
@@ -382,7 +382,7 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
   )
 }
 
-function StopModal({ back, resume }: { back: () => void; resume: () => void }) {
+export function StopModal({ back, resume }: { back: () => void; resume: () => void }) {
   return (
     <Modal onClose={resume}>
       <h2>Wil je stoppen?</h2>
@@ -464,9 +464,11 @@ function Hearts({ log, total }: { log: Logged[]; total: number }) {
   )
 }
 
-function Result({ player, mode, result, log, again, back, onPlayer, story, nextStory, diploma }: {
+// maze: the result of a Doolhof (its title, the animals that were found and
+// the button to the next maze), which has no record.
+export function Result({ player, mode, result, log, again, back, onPlayer, story, nextStory, diploma, maze }: {
   player: Player; mode: string; result: FinishResult; log: Logged[]; again: () => void; back: () => void; onPlayer: (p: Player) => void
-  story?: Story; nextStory?: NextStory; diploma?: { table: number; mode: string }
+  story?: Story; nextStory?: NextStory; diploma?: { table: number; mode: string }; maze?: { title: string; head: ReactNode; next: (go: () => void) => ReactNode }
 }) {
   const r = result.round
   // Three stars are the full score. A perfect round has a fourth one, the
@@ -479,6 +481,18 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
   const [reveal, setReveal] = useState<string[]>([])
   const nextU = useUnicorn(result.next_unicorn?.key)
   const theme = story ? worldOf(mode)?.theme ?? '' : ''
+
+  // A new unicorn is shown once, whatever the player taps first.
+  const told = useRef(result.new_unicorns.length === 0)
+  function tell() {
+    if (told.current) return
+    told.current = true
+    setReveal(result.new_unicorns)
+    sfx.fanfare()
+    confetti(220)
+  }
+  // The button to the next maze is there at once, before the stars.
+  const onward = () => (told.current ? again() : tell())
 
   useEffect(() => {
     const timers: number[] = []
@@ -502,14 +516,8 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
       if (k >= 1) clearInterval(iv)
     }, 30)
     const after = 700 + stars * 550 + (perfect ? 1300 : 0)
-    if (!perfect && (stars >= 2 || result.record)) timers.push(window.setTimeout(() => confetti(stars === 3 ? 200 : 110), after))
-    if (result.new_unicorns.length > 0) {
-      timers.push(window.setTimeout(() => {
-        setReveal(result.new_unicorns)
-        sfx.fanfare()
-        confetti(220)
-      }, after + 900))
-    }
+    if (!perfect && (stars >= 2 || (!maze && result.record))) timers.push(window.setTimeout(() => confetti(stars === 3 ? 200 : 110), after))
+    if (result.new_unicorns.length > 0) timers.push(window.setTimeout(tell, after + 900))
     return () => {
       timers.forEach(clearTimeout)
       clearInterval(iv)
@@ -518,7 +526,7 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && reveal.length === 0) (nextStory ? nextStory.start : again)()
+      if (e.key === 'Enter' && reveal.length === 0) (nextStory ? nextStory.start : maze ? onward : again)()
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
@@ -536,8 +544,9 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
   return (
     <div className={`page narrow result ${story ? `hx-page ${theme}` : ''}`}>
       {story && <Night theme={theme} />}
-      <TopBar back={back} title={story ? `${story.title}: uit!` : 'Klaar!'} />
+      <TopBar back={back} title={maze ? maze.title : story ? `${story.title}: uit!` : 'Klaar!'} />
       <div className="card result-card">
+        {maze && <>{maze.head}{maze.next(onward)}</>}
         <div className="result-top">
           <Avatar k={player.avatar} size={120} />
           <div>
@@ -555,8 +564,8 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
         <div className="result-score">
           <span className="rs-label">Punten</span>
           <span className="rs-num">{count}</span>
-          {result.record && <span className="record-ribbon">{result.prev_best > 0 ? 'Nieuw record!' : 'Je eerste score!'}</span>}
-          {!result.record && result.prev_best > 0 && <span className="rs-best">Record: {result.prev_best}</span>}
+          {!maze && result.record && <span className="record-ribbon">{result.prev_best > 0 ? 'Nieuw record!' : 'Je eerste score!'}</span>}
+          {!maze && !result.record && result.prev_best > 0 && <span className="rs-best">Record: {result.prev_best}</span>}
         </div>
         <div className="result-stats">
           <span className="stat good">✓ {r.correct} goed</span>
@@ -585,7 +594,13 @@ function Result({ player, mode, result, log, again, back, onPlayer, story, nextS
           </div>
         )}
         <div className="form-actions wrap">
-          {story ? (
+          {maze ? (
+            <>
+              <button className="big-btn pink" onClick={onward}>Volgend doolhof</button>
+              <button className="big-btn purple" onClick={back}>Mijn dieren</button>
+              <button className="big-btn grey" onClick={() => go(`p/${player.id}/rekenen/tafels`)}>Ander spel</button>
+            </>
+          ) : story ? (
             <>
               {nextStory && <button className="big-btn pink" onClick={nextStory.start}>Volgend verhaal: {nextStory.title}</button>}
               <button className={`big-btn ${nextStory ? 'purple' : 'pink'}`} onClick={again}>Nog een keer!</button>

@@ -11,14 +11,14 @@ import { api, klaarScore, secs, type DiplomaKind, type Insights, type ItemStat, 
 import { go } from '../lib/router'
 
 const MODE_NAMES: Record<string, string> = {
-  reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', heks: 'Heksenbos', elf: 'Elfendorp', eenhoorn: 'Eenhoornvallei', toets4: 'Toets groep 4', toets5: 'Toets groep 5',
+  reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', doolhof: 'Doolhof', heks: 'Heksenbos', elf: 'Elfendorp', eenhoorn: 'Eenhoornvallei', toets4: 'Toets groep 4', toets5: 'Toets groep 5',
   diploma: 'Tafeldiploma', sneldiploma: 'Sneldiploma',
 }
 const isDiploma = (r: Round) => r.mode === 'diploma' || r.mode === 'sneldiploma'
 const tableOf = (r: Round) => (r.settings as { table?: number })?.table ?? 0
 const storyOf = (r: Round) => (worldOf(r.mode) ? storyByKey((r.settings as { story?: string })?.story) : undefined)
 // The name of a round; a diploma with its table, a story with its title.
-const roundName = (r: Round) => (MODE_NAMES[r.mode] ?? r.mode) + (isDiploma(r) && tableOf(r) ? ` tafel ${tableOf(r)}` : '') + (storyOf(r) ? `: ${storyOf(r)!.title}` : '')
+const roundName = (r: Round) => (MODE_NAMES[r.mode] ?? r.mode) + (isDiploma(r) && tableOf(r) ? ` tafel ${tableOf(r)}` : '') + (storyOf(r) ? `: ${storyOf(r)!.title}` : '') + (r.mode === 'doolhof' ? ` ${(r.settings as { level?: number })?.level ?? ''}` : '')
 const LEVEL_NAMES: Record<string, string> = { super: 'Super', goed: 'Goed', oefenen: 'Oefenen', lastig: 'Lastig', nieuw: 'Nieuw' }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`

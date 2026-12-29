@@ -44,6 +44,39 @@ with a unicorn theme:
   is not chosen never comes up. The game is always open: with nothing
   tricky it asks the slowest sums. Before 16-12-2026 the game repeated
   the tricky list until it had 10 sums, so one tricky sum came 10 times;
+- the **Doolhof** (mode `doolhof`, `exercises/tafels/doolhof/`): a 3D maze.
+  The player's unicorn finds three animals and brings them to the castle;
+  every step to a new cell is a gate that opens with a sum of the chosen
+  tables. A maze asks 12 to 16 sums at least, a wrong turn or a mistake adds
+  a few. It was made to give clearly more sums per minute than the
+  stories, so **nothing in it may make the player wait or read**: the next
+  sum comes 0.35 s after a right answer while the unicorn still runs.
+  - *Rules* (`maze.ts`, no drawing, tested with `npm test`): `makeMaze`
+    makes random mazes until the shortest solution (`steiner`: a tree over
+    start, animals and castle, because walking back is free) has the length
+    of the level; `Walk` is the state. At one useful gate the sum comes at
+    once, at a fork the player first chooses (arrows in the place of the
+    number pad) and only then sees the sum, so `ms` never holds thinking
+    about the maze. A sum that is open stays when the player walks to
+    another gate, so it cannot be dodged.
+  - *A mistake*: a hedge with a bud grows in the passage. It closes only
+    when that is a real detour of at most 3 sums. The sum comes back three
+    sums later until it is right (at most 3 times; the castle asks what is
+    left); then the hedge blooms and opens. Never a game over.
+  - *Levels* go up by one per finished maze, without end. The level is in
+    the round's settings (`{"level": 7}`), `Progress.Mazes` is the highest
+    finished one. The maze is seeded by player and level: a maze that was
+    left comes back the same. Each level is the next world of
+    `MAZE_WORLDS` (`worlds.ts`: colours, shapes, animals; never reorder),
+    after eight they come back with other colours for the animals.
+  - *Drawing* (`view.ts`, three.js, a chunk of its own that only this game
+    loads; `stage.ts` shares one canvas between the pages). It follows the
+    page and is **never waited for**. It can be built from any `Walk`, which
+    is how it comes back after iOS took the WebGL context. `flat.ts` is the
+    drawing without WebGL. The page fills a phone (`.dh`, 375 x 629 is an
+    iPhone XS in Safari) and never scrolls.
+  - Stars: 3 with at most 2 mistakes, 2 with at most 5. Scores of mazes
+    differ in length, so the game shows animals and not a record;
 - three **story worlds**, a card each under the games: the **Heksenbos**
   (mode `heks`, witch stories), the **Elfendorp** (mode `elf`, the elves
   of the Kerstman before Christmas) and the **Eenhoornvallei** (mode
@@ -184,7 +217,7 @@ Control the app is only reachable on the home network.
   (Streamable HTTP, stateless, JSON responses).
 - **Frontend:** React 19 + TypeScript + Vite, plain CSS (one stylesheet,
   `src/styles/app.css`), font Fredoka (`@fontsource-variable/fredoka`), no UI
-  library. Sounds are made with the Web Audio API (`lib/sound.ts`), confetti
+  library; three.js for the Doolhof only. Sounds are made with the Web Audio API (`lib/sound.ts`), confetti
   on a canvas (`lib/confetti.ts`); there are no media files. Icons are SVG
   (`components/Icons.tsx`), not emoji, so they look the same everywhere.
 - The built frontend (`frontend/dist`) is embedded with `go:embed` (`embed.go`).
@@ -205,6 +238,7 @@ frontend/src/
   exercises/registry.ts the curriculum: subjects, exercises per groep, default tables
   exercises/tafels/     Setup (tables + game + the road to the tests), Play (a round + result),
                         heks/ (the story worlds, the stories of the Heksenbos and their drawings),
+                        doolhof/ (the maze: rules, 3D view, worlds),
                         elf/ and eenhoorn/ (the stories and drawings of the other two worlds),
                         Toets (tests, ExamRound), Diploma (diplomas per table), Kaart, questions
   pages/                Players (start + form), PlayerHome (subjects, exercises),
@@ -282,6 +316,7 @@ Go is not on the PATH of the dev container: `export PATH=$PATH:/usr/local/go/bin
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..
+(cd frontend && npm test)
 go vet ./... && go test ./... && go build -o school-spark ./cmd/school-spark
 AM_DATA_DIR=/tmp/abtest AM_PORT=2162 ./school-spark     # http://localhost:2162
 # frontend hot reload: Go server on 2062 and `npm run dev` (Vite proxies /api)
@@ -289,7 +324,9 @@ AM_DATA_DIR=/tmp/abtest AM_PORT=2162 ./school-spark     # http://localhost:2162
 
 Screenshots with the Playwright of the container:
 `require('/usr/lib/node_modules/@playwright/mcp/node_modules/playwright')`
-with `executablePath: '/usr/bin/google-chrome'`. Headless Chrome there has no
+with `executablePath: '/usr/bin/google-chrome'`. WebGL needs
+`--use-angle=swiftshader --enable-unsafe-swiftshader` (slow: good for
+pictures, not for speed). Headless Chrome there has no
 emoji font, another reason to keep icons in SVG.
 
 ## Deploy

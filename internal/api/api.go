@@ -222,12 +222,13 @@ func Register(mux *http.ServeMux, st *store.Store) {
 			Item  string `json:"item"`
 			Given string `json:"given"`
 			MS    int64  `json:"ms"`
+			Seq   int    `json:"seq"`
 		}
 		if err := readJSON(r, &in); err != nil {
 			fail(w, err)
 			return
 		}
-		res, err := st.Answer(rid, in.Item, in.Given, in.MS)
+		res, err := st.AnswerOnce(rid, in.Item, in.Given, in.MS, in.Seq)
 		if err != nil {
 			fail(w, err)
 			return

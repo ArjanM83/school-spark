@@ -10,6 +10,7 @@
 //   #/p/<id>/rekenen/tafels              keersommen: tables and game
 //   #/p/<id>/rekenen/tafels/spel/<mode>  a round
 //   #/p/<id>/rekenen/tafels/spel/reis/<table>  a round with one table only (practice for a diploma)
+//   #/p/<id>/rekenen/tafels/spel/doolhof[/spelen]  the Doolhof: the next maze and the animals, or a maze
 //   #/p/<id>/rekenen/tafels/spel/<heks|elf|eenhoorn>[/<story>]  a story world: its stories, or one story
 //   #/p/<id>/rekenen/tafels/toets/<key>  a times-tables test
 //   #/p/<id>/rekenen/tafels/diploma/<table>/<mode>  a diploma of one table
@@ -22,6 +23,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CatalogContext, HoldContext, Loading, Sky, StarDefs, TopBar, Waiting, type Hold } from './components/common'
 import { PinPad } from './components/PinPad'
 import { DiplomaPage } from './exercises/tafels/Diploma'
+import { DoolhofPage } from './exercises/tafels/doolhof/Doolhof'
 import { TafelKaart } from './exercises/tafels/Kaart'
 import { TafelsPlay } from './exercises/tafels/Play'
 import { TafelsSetup } from './exercises/tafels/Setup'
@@ -38,7 +40,7 @@ import { PlayerForm, Players } from './pages/Players'
 import { Scoreboard } from './pages/Scoreboard'
 import { Stable } from './pages/Stable'
 
-const MODE_NAMES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen' }
+const MODE_NAMES: Record<string, string> = { reis: 'Regenboogreis', jacht: 'Sterrenjacht', lastig: 'Lastige sommen', doolhof: 'Doolhof' }
 
 export function App() {
   const route = useRoute()
@@ -163,6 +165,7 @@ function viewName(rest: (string | undefined)[]): string {
   if (c === 'rekenen' && d === 'tafels') {
     const world = e === 'spel' ? worldOf(f) : undefined
     if (world) return g ? `Speelt ${world.name}` : `Kiest een verhaal: ${world.name}`
+    if (e === 'spel' && f === 'doolhof' && !g) return 'Bekijkt de dieren uit het doolhof'
     if (e === 'spel') return `Speelt ${MODE_NAMES[f ?? ''] ?? 'een spel'}`
     if (e === 'toets') return `Doet de tafeltoets groep ${(f ?? '').replace('toets', '')}`
     if (e === 'diploma') return `Bij het ${g === 'sneldiploma' ? 'sneldiploma' : 'tafeldiploma'} van de tafel van ${f ?? ''}`
@@ -211,6 +214,7 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
   if (c === 'rekenen' && d === 'tafels') {
     const world = e === 'spel' ? worldOf(f) : undefined
     if (world) return <StoryWorldPage key={world.mode} player={player} world={world} storyKey={g} onPlayer={setPlayer} />
+    if (e === 'spel' && f === 'doolhof') return <DoolhofPage player={player} playing={g === 'spelen'} onPlayer={setPlayer} />
     if (e === 'spel' && f) return <TafelsPlay player={player} mode={f} onPlayer={setPlayer} table={Number(g) >= 1 && Number(g) <= 10 ? Number(g) : undefined} />
     if (e === 'toets' && f) return <ToetsPage player={player} toetsKey={f} onPlayer={setPlayer} />
     if (e === 'diploma' && f && g) return <DiplomaPage key={`${f}/${g}`} player={player} table={Number(f)} mode={g} onPlayer={setPlayer} />

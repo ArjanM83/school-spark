@@ -10,6 +10,8 @@ import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
 import { defaultTables } from '../registry'
 import { DiplomaStamp, TABLE_COLORS, diplomaRoute, hasDiploma } from './Diploma'
+import { preload } from './doolhof/stage'
+import { worldOfLevel } from './doolhof/worlds'
 import { Scene } from './heks/Scenes'
 import { WORLDS, storiesDone, storyRoute } from './heks/stories'
 import { shadeOf, trickySums } from './questions'
@@ -48,6 +50,7 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
       api.progress(player.id, 'tafels').then(setProgress),
       api.toetsen().then(setToetsen),
     ]).then(() => setReady(true))
+    preload()
   }, [player.id])
 
   // A table that is still closed is never part of the choice.
@@ -163,6 +166,19 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         </button>
       </div>
 
+      <button className="dh-banner" disabled={none} onClick={() => start('doolhof')}>
+        <MazeArt />
+        <span className="dh-banner-text">
+          <span className="dh-banner-title">Doolhof</span>
+          <span>Vind de weg in een echt 3D-doolhof en red de verdwaalde dieren!</span>
+          <span className="dh-banner-foot">
+            {progress?.mazes
+              ? <><span className="mode-best">{progress.mazes * 3} dieren gered</span><span className="go-chip">Doolhof {progress.mazes + 1}: {worldOfLevel(progress.mazes + 1).title}</span></>
+              : <span className="go-chip">Nieuw!</span>}
+          </span>
+        </span>
+      </button>
+
       <div className="super-hint">
         <SuperStar size={54} />
         <span><b>De superster</b>Drie sterren is de hoogste score. Speel je een ronde helemaal perfect (alles goed en supersnel), dan krijg je er een gouden superster bij!</span>
@@ -270,5 +286,21 @@ export function TafelsSetup({ player, onPlayer }: { player: Player; onPlayer: (p
         )}
       </button>
     </div>
+  )
+}
+
+// The picture on the card of the Doolhof: a small maze with a rainbow path.
+function MazeArt() {
+  return (
+    <svg className="dh-banner-art" viewBox="0 0 120 100" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <rect width="120" height="100" fill="#bdf0a8" />
+      <path d="M22 100V78H50V54H22V30H78V54H100V22" fill="none" stroke="#fff1c9" strokeWidth="18" strokeLinejoin="round" />
+      {['#ff5f7e', '#ffa53b', '#ffe14d', '#5fdc8a', '#4fb4ff', '#a77bff'].map((c, i) => (
+        <path key={c} d="M22 100V78H50V54H22V30H78V54H100V22" fill="none" stroke={c} strokeWidth={13 - i * 2.2} strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+      <path d="M8 100V14M8 14H60M36 66H8M36 42H64V88H36M64 66H114M92 40V14H76M114 88V14M78 100V80H100" fill="none" stroke="#2f9150" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8 12V12H60M36 40H64V86M64 64H114M92 38V12H76M114 86V12" fill="none" stroke="#5cc766" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M90 24V8h5v4h4V8h4v4h4V8h5v16z" fill="#ff8fc7" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
   )
 }

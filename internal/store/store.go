@@ -596,6 +596,14 @@ func (s *Store) StartRound(playerID int64, exercise, mode string, settings json.
 		if !game.StoryKey(in.Story) {
 			return Round{}, errors.New("kies een verhaal")
 		}
+	case mode == game.MazeMode:
+		var in struct {
+			Level int `json:"level"`
+		}
+		json.Unmarshal(settings, &in)
+		if in.Level < 1 {
+			return Round{}, errors.New("het doolhof heeft geen nummer")
+		}
 	}
 	res, err := s.db.Exec(`INSERT INTO rounds (player_id, subject, exercise, mode, settings, started) VALUES (?, ?, ?, ?, ?, ?)`,
 		playerID, ex.Subject, exercise, mode, string(settings), now())
@@ -629,6 +637,14 @@ var ErrFinished = errors.New("deze ronde is al klaar")
 
 // Answer checks and stores an answer in a running round.
 func (s *Store) Answer(roundID int64, item, given string, ms int64) (AnswerResult, error) {
+	return s.AnswerOnce(roundID, item, given, ms, 0)
+}
+
+// AnswerOnce is Answer for a browser that sends an answer again when the
+// network failed: seq is the number of the answer in the round (1 for the
+// first; 0: not given), and an answer that is stored already is not stored
+// twice.
+func (s *Store) AnswerOnce(roundID int64, item, given string, ms int64, seq int) (AnswerResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, err := s.GetRound(roundID)
@@ -659,6 +675,15 @@ func (s *Store) Answer(roundID int64, item, given string, ms int64) (AnswerResul
 	streak, score, err := s.roundState(roundID)
 	if err != nil {
 		return AnswerResult{}, err
+	}
+	if seq > 0 {
+		var have int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM answers WHERE round_id = ?`, roundID).Scan(&have); err != nil {
+			return AnswerResult{}, err
+		}
+		if have >= seq {
+			return AnswerResult{Correct: correct, Expected: expected, Streak: streak, Score: score}, nil
+		}
 	}
 	if correct {
 		streak++

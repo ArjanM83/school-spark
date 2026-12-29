@@ -65,8 +65,10 @@ var Modes = map[string]string{
 	"heks":     "Heksenbos",
 	"elf":      "Elfendorp",
 	"eenhoorn": "Eenhoornvallei",
-	"toets4":   "Toets groep 4",
-	"toets5":   "Toets groep 5",
+	// A maze: every step to a new place costs a sum (see MazeMode).
+	"doolhof": "Doolhof",
+	"toets4":  "Toets groep 4",
+	"toets5":  "Toets groep 5",
 	// One table at a time, the steps towards a test (see Diploma).
 	"diploma":     "Tafeldiploma",
 	"sneldiploma": "Sneldiploma",
@@ -251,6 +253,12 @@ func DiplomaSums(table int, rnd *rand.Rand) []string {
 	return items
 }
 
+// MazeMode is the game in a maze. The round's settings hold its level
+// ("level": 7): the levels go up by one with every maze that was finished,
+// without end. The maze itself (its size, its world, the three animals to
+// find) is made in the frontend.
+const MazeMode = "doolhof"
+
 // StoryModes are the modes that tell a story, one per story line (witches,
 // Christmas elves, unicorns): the round's settings name the story
 // ("story": "sterren"). The stories themselves (text, chapters and
@@ -320,6 +328,9 @@ func Points(correct bool, ms int64, streak int) int {
 //     2 from 7, 1 from 1.
 //   - lastig (10 tricky sums): 3 stars without mistakes, 2 with at most 2,
 //     otherwise 1.
+//   - doolhof (a maze, about 15 to 25 sums): 3 stars with at most 2
+//     mistakes, 2 with at most 5, otherwise 1. A little milder than reis,
+//     because a mistake can make the way longer, so there are more sums.
 //   - heks, elf, eenhoorn (a story, 16 correct answers needed, a wrong
 //     one comes back later): as reis.
 func Stars(mode string, correct, mistakes int) int {
@@ -340,6 +351,14 @@ func Stars(mode string, correct, mistakes int) int {
 		case mistakes == 0:
 			return 3
 		case mistakes <= 2:
+			return 2
+		}
+		return 1
+	case MazeMode:
+		switch {
+		case mistakes <= 2:
+			return 3
+		case mistakes <= 5:
 			return 2
 		}
 		return 1
