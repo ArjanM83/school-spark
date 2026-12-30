@@ -154,7 +154,9 @@ export type LivePlayer = {
   answers: AnswerRow[]
 }
 
-export type Stat = { answers: number; correct: number; accuracy: number; median_ms: number }
+// timed: the right answers with a time, the ones behind median_ms (a sum in
+// the Doolhof has none).
+export type Stat = { answers: number; correct: number; accuracy: number; median_ms: number; timed: number }
 // Toetsklaar: how many sums of the child's test it knows at test level
 // (last three answers right, median within the limit), see insights.go.
 // A bijna sum (right, but within near_ms) counts as half in the score.
@@ -323,7 +325,8 @@ export async function insist<T>(f: () => Promise<T>): Promise<T> {
 export function points(correct: boolean, ms: number, streak: number): number {
   if (!correct) return 0
   let p = 10
-  if (ms <= 2500) p += 5
+  if (ms <= 0) p += 0 // no time, no speed bonus
+  else if (ms <= 2500) p += 5
   else if (ms <= 4500) p += 3
   else if (ms <= 8000) p += 1
   if (streak >= 3) p += Math.min(streak, 10)
@@ -332,5 +335,6 @@ export function points(correct: boolean, ms: number, streak: number): number {
 
 // Formatting of answer times: "2,3 s".
 export function secs(ms: number, digits = 1): string {
+  if (!ms) return '-' // no time
   return `${(ms / 1000).toFixed(digits).replace('.', ',')} s`
 }

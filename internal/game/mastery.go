@@ -4,7 +4,8 @@ import (
 	"sort"
 )
 
-// Attempt is one stored answer, as far as mastery is concerned.
+// Attempt is one stored answer, as far as mastery is concerned. MS is 0 for
+// an answer without a time (see Timed).
 type Attempt struct {
 	Item    string
 	Correct bool
@@ -42,13 +43,17 @@ type Cell struct {
 }
 
 // Mastery builds a cell per item from attempts in the order they were
-// given (oldest first).
+// given (oldest first). An answer without a time (a maze) does not count,
+// right or wrong: the maps show nothing of it.
 func Mastery(attempts []Attempt) map[string]*Cell {
 	cells := map[string]*Cell{}
 	ms := map[string][]int64{}    // recent right answer times, newest first
 	right := map[string][]int64{} // the latest right answer times, newest first
 	for i := len(attempts) - 1; i >= 0; i-- {
 		at := attempts[i]
+		if at.MS <= 0 {
+			continue
+		}
 		c := cells[at.Item]
 		if c == nil {
 			c = &Cell{Item: at.Item, Last: at.At}

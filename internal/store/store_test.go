@@ -545,3 +545,86 @@ func TestMazes(t *testing.T) {
 		}
 	}
 }
+
+// TestMazeHasNoTimes: the answers of a maze are practice, but they leave
+// the maps, Toetsklaar and every time alone, also those of mazes that were
+// played before the times went.
+func TestMazeHasNoTimes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "Database", "AM_DB.db")
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := st.CreatePlayer(PlayerInput{Name: "Testkind", Groep: 4})
+	play := func(mode, settings string, finish bool, answers ...[2]string) Round {
+		r, err := st.StartRound(p.ID, "tafels", mode, json.RawMessage(settings))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range answers {
+			if _, err := st.Answer(r.ID, a[0], a[1], 2000); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if finish {
+			fin, err := st.FinishRound(r.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return fin.Round
+		}
+		return r
+	}
+	six := [2]string{"3x2", "6"}
+	play("reis", `{"tables":[2]}`, true, six, six, six)
+	maze := play("doolhof", `{"tables":[2],"level":1}`, true, six, [2]string{"3x2", "5"}, [2]string{"4x2", "8"})
+	if maze.AvgMS != 0 || maze.Correct != 2 || maze.Mistakes != 1 {
+		t.Errorf("maze round: %+v", maze)
+	}
+	if clean := play("doolhof", `{"tables":[2],"level":2}`, true, six); clean.Stars != 3 {
+		t.Errorf("a maze without a mistake: %d stars, want 3", clean.Stars)
+	}
+	check := func(when string) {
+		t.Helper()
+		prog, err := st.Progress(p.ID, "tafels")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if prog.Answers != 7 || prog.Correct != 6 {
+			t.Errorf("%s: %d answers, %d right; a maze counts as practice", when, prog.Answers, prog.Correct)
+		}
+		if len(prog.Cells) != 1 || prog.Cells[0].Item != "3x2" || prog.Cells[0].RecentMS != 2000 || len(prog.Cells[0].Recent) != 3 || len(prog.Tricky) != 0 {
+			t.Errorf("%s: the maze is on the map: %+v", when, prog.Cells)
+		}
+		in, err := st.Insights(p.ID, "tafels")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if in.Total.Answers != 7 || in.Total.Timed != 3 || in.Total.MedianMS != 2000 || in.Klaar.Ready != 1 {
+			t.Errorf("%s: insights %+v, toetsklaar %+v", when, in.Total, in.Klaar)
+		}
+		for _, it := range in.Items {
+			if it.Item == "4x2" && (it.Answers != 1 || it.Level != "nieuw" || it.RecentMS != 0) {
+				t.Errorf("%s: a sum of a maze only: %+v", when, it)
+			}
+		}
+	}
+	check("new")
+	// A database of before: with times in the mazes.
+	if _, err := st.db.Exec(`UPDATE answers SET ms = 9000 WHERE round_id = ?; PRAGMA user_version = 3`, maze.ID); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if st, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	check("migrated")
+}
+
+func TestBusyMS(t *testing.T) {
+	got := busyMS([]string{"2026-01-05 10:00:00", "2026-01-05 10:00:10", "2026-01-05 10:09:00", ""}, 120000)
+	if got != 130000 {
+		t.Errorf("busyMS %d, want 130000", got)
+	}
+}

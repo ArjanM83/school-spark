@@ -23,7 +23,7 @@ const instructions = "Read-only view of School Spark, the practice game for prim
 	"item 'AxT' means A times the table of T, e.g. '3x7' = 3 x 7). Mastery levels per item: nieuw (never asked), " +
 	"lastig (mostly wrong lately), oefenen (some mistakes or slow), goed (right lately), super (right and fast); recent_ms of an item is the median time of its latest 5 right answers, as on the parent's time map. " +
 	"Modes: reis = Regenboogreis (15 right answers), jacht = Sterrenjacht (one minute), lastig = Lastige sommen (10 sums of the chosen tables that are not yet fast and sure, worst first; a sum that stands out comes at most 3 times, the rest is filled with the slowest sums), " +
-	"doolhof = Doolhof (a maze: every step to a new place costs a sum, about 15 to 25 sums; the round's settings hold its level, and get_progress shows in mazes how many were finished), " +
+	"doolhof = Doolhof (a maze: every step to a new place costs a sum, about 15 to 25 sums; the round's settings hold its level, and get_progress shows in mazes how many were finished; its answers are practice only: they have no time (avg_ms 0) and do not count for the mastery and recent_ms of an item), " +
 	"heks = Heksenbos, elf = Elfendorp and eenhoorn = Eenhoornvallei (the three story lines: a story about a witch, " +
 	"Christmas elves or unicorns in five chapters with 16 right answers; the round's settings name the story, " +
 	"and get_progress shows per story how often it was finished), " +

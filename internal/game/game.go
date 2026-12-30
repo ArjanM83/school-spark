@@ -259,6 +259,14 @@ func DiplomaSums(table int, rnd *rand.Rand) []string {
 // find) is made in the frontend.
 const MazeMode = "doolhof"
 
+// Timed reports whether the time of an answer means something in a mode.
+// In a maze it does not: the player looks for the way while a sum is on
+// the screen. Its answers are stored with ms 0 ("no time"), and an answer
+// without a time counts as practice only: not for the mastery of a sum
+// (the tafelkaart, the time map, the tricky sums), not for Toetsklaar and
+// not for any speed.
+func Timed(mode string) bool { return mode != MazeMode }
+
 // StoryModes are the modes that tell a story, one per story line (witches,
 // Christmas elves, unicorns): the round's settings name the story
 // ("story": "sterren"). The stories themselves (text, chapters and
@@ -299,13 +307,15 @@ func ToetsStars(passed bool, correct, total int) int {
 
 // Points returns what a correct answer is worth: 10, plus a speed bonus,
 // plus a bonus for a streak of three or more correct answers in a row
-// (streak includes this answer). A wrong answer is worth nothing.
+// (streak includes this answer). A wrong answer is worth nothing, and an
+// answer without a time (ms 0, see Timed) has no speed bonus.
 func Points(correct bool, ms int64, streak int) int {
 	if !correct {
 		return 0
 	}
 	p := 10
 	switch {
+	case ms <= 0:
 	case ms <= 2500:
 		p += 5
 	case ms <= 4500:
@@ -388,7 +398,7 @@ const (
 // fourth star: it has its three stars (a test or diploma: passed), not a
 // single mistake, and it was fast. avgMS is the average time of the
 // answers, compared in tenths of a second as the game shows it ("3,0 s
-// per som"). Three stars stay the full score of a round; the fourth is an
+// per som"); without times (0, see Timed) there is no superster. Three stars stay the full score of a round; the fourth is an
 // extra that few rounds earn.
 func Super(mode string, stars, correct, mistakes int, avgMS int64) bool {
 	if stars < 3 || mistakes != 0 || correct == 0 {

@@ -109,6 +109,9 @@ var migrations = []string{
 		used INTEGER NOT NULL
 	);
 	CREATE INDEX sessions_player ON sessions(player_id);`,
+	// 4: no times in a maze any more (game.Timed), also not of the mazes
+	// that were played before.
+	`UPDATE answers SET ms = 0 WHERE round_id IN (SELECT id FROM rounds WHERE mode = 'doolhof');`,
 }
 
 // Open opens (and if needed creates or migrates) the database.
@@ -659,11 +662,10 @@ func (s *Store) AnswerOnce(roundID int64, item, given string, ms int64, seq int)
 	if !ok {
 		return AnswerResult{}, fmt.Errorf("ongeldige som %q", item)
 	}
-	if ms < 0 {
-		ms = 0
-	}
-	if ms > 10*60*1000 {
-		ms = 10 * 60 * 1000
+	if game.Timed(r.Mode) {
+		ms = min(max(ms, 1), 10*60*1000)
+	} else {
+		ms = 0 // no time
 	}
 	if game.IsTest(r.Mode) {
 		var ts ToetsSettings

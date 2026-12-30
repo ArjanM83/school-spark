@@ -56,9 +56,16 @@ with a unicorn theme:
     start, animals and castle, because walking back is free) has the length
     of the level; `Walk` is the state. At one useful gate the sum comes at
     once, at a fork the player first chooses (arrows in the place of the
-    number pad) and only then sees the sum, so `ms` never holds thinking
-    about the maze. A sum that is open stays when the player walks to
+    number pad) and only then sees the sum. A sum that is open stays when the player walks to
     another gate, so it cannot be dodged.
+  - *No times* (`game.Timed`): a player looks for the way while a sum is
+    on the screen, so the time of an answer means nothing. The answers are
+    stored with `ms` 0, "no time", and **count as practice only**: in the
+    number of sums, the share right, the minutes and the sums to practise
+    before a sneldiploma, but not in the mastery of a sum (`game.Mastery`:
+    tafelkaart, time map, dark corners, tricky sums), Toetsklaar or any
+    median. So no speed bonus and no superster either. A timed answer is
+    stored with at least 1 ms.
   - *A mistake*: a hedge with a bud grows in the passage. It closes only
     when that is a real detour of at most 3 sums. The sum comes back three
     sums later until it is right (at most 3 times; the castle asks what is
@@ -199,7 +206,8 @@ with a unicorn theme:
   1000 stars): their own section in the stal, with a glow (`Aura`),
   twinkling stars (`Sparkle`) and a rainbow horn and wings (`Rainbow`).
 
-Every answer stores its time (`ms`, from showing the sum to the answer).
+Every answer stores its time (`ms`, from showing the sum to the answer; 0 in
+a Doolhof: no time, see there).
 Speed in the overview is the median time of right answers.
 
 Personal details (who plays, results, why) do not belong in this repo. They

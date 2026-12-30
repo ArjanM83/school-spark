@@ -92,11 +92,17 @@ func (s *Store) Progress(playerID int64, exercise string) (Progress, error) {
 		return out, err
 	}
 	cells := game.Mastery(attempts)
+	// Every answer counts here, also those of a maze, which are not in the
+	// cells.
+	out.Answers = len(attempts)
+	for _, a := range attempts {
+		if a.Correct {
+			out.Correct++
+		}
+	}
 	out.Cells = []*game.Cell{}
 	for _, c := range cells {
 		out.Cells = append(out.Cells, c)
-		out.Answers += c.Attempts
-		out.Correct += c.Correct
 		out.Levels[c.Level]++
 	}
 	sort.Slice(out.Cells, func(i, j int) bool { return out.Cells[i].Item < out.Cells[j].Item })

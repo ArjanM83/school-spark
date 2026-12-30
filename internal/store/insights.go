@@ -10,12 +10,15 @@ import (
 )
 
 // Stat summarises a set of answers. MedianMS is the median time of the
-// right answers: wrong answers and timeouts say little about speed.
+// right answers: wrong answers and timeouts say little about speed. Timed
+// is how many right answers have a time: those of a maze have none
+// (game.Timed) and are left out of the median.
 type Stat struct {
 	Answers  int     `json:"answers"`
 	Correct  int     `json:"correct"`
 	Accuracy float64 `json:"accuracy"` // 0..1
 	MedianMS int64   `json:"median_ms"`
+	Timed    int     `json:"timed"`
 }
 
 // DayStat is one practice day, or (in Weekly) one week: Day is then the
@@ -49,7 +52,8 @@ type TablePart struct {
 const earlyLate = 20
 
 // TableStat is one times table; Early and Late are its first and its
-// latest answers (earlyLate each), to see whether it gets better.
+// latest answers with a time (earlyLate each), to see whether it gets
+// better.
 type TableStat struct {
 	Table int `json:"table"`
 	Stat
@@ -98,7 +102,8 @@ type Insights struct {
 // within the test's limit per sum? Each sum counts once, so an easy sum and
 // a hard one weigh the same, and a day with one table leaves the others as
 // they were. Answers in the tafeldiploma do not count: there the answer is
-// confirmed with OK, which is slower by itself. A sum that is right with a
+// confirmed with OK, which is slower by itself. Nor do those of a maze,
+// which have no time. A sum that is right with a
 // median within nearFactor times the limit is bijna; the score counts it as
 // half a sum.
 type Toetsklaar struct {
@@ -130,9 +135,12 @@ func stat(rows []row) Stat {
 	for _, r := range rows {
 		if r.correct {
 			s.Correct++
-			ms = append(ms, r.ms)
+			if r.ms > 0 {
+				ms = append(ms, r.ms)
+			}
 		}
 	}
+	s.Timed = len(ms)
 	if s.Answers > 0 {
 		s.Accuracy = float64(s.Correct) / float64(s.Answers)
 	}
@@ -259,9 +267,15 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 			continue
 		}
 		ts := TableStat{Table: tb, Stat: stat(rs), Levels: map[string]int{}}
-		if len(rs) >= 6 {
-			n := min(earlyLate, len(rs)/2)
-			ts.Early, ts.Late = stat(rs[:n]), stat(rs[len(rs)-n:])
+		var timed []row
+		for _, r := range rs {
+			if r.ms > 0 {
+				timed = append(timed, r)
+			}
+		}
+		if len(timed) >= 6 {
+			n := min(earlyLate, len(timed)/2)
+			ts.Early, ts.Late = stat(timed[:n]), stat(timed[len(timed)-n:])
 		}
 		for a := 1; a <= 10; a++ {
 			if c, ok := cells[itemKey(a, tb)]; ok {
@@ -273,17 +287,10 @@ func (s *Store) Insights(playerID int64, exercise string) (Insights, error) {
 		out.Tables = append(out.Tables, ts)
 	}
 	for item, rs := range byItem {
-		is := ItemStat{Item: item, Stat: stat(rs)}
+		is := ItemStat{Item: item, Stat: stat(rs), Level: game.LevelNew}
 		if c, ok := cells[item]; ok {
-			is.Level, is.Recent = c.Level, c.Recent
+			is.Level, is.Recent, is.RecentMS = c.Level, c.Recent, c.RecentMS
 		}
-		var recent []int64
-		for i := len(rs) - 1; i >= 0 && len(recent) < 5; i-- {
-			if rs[i].correct {
-				recent = append(recent, rs[i].ms)
-			}
-		}
-		is.RecentMS = median(recent)
 		out.Items = append(out.Items, is)
 	}
 	sort.Slice(out.Items, func(i, j int) bool { return out.Items[i].Item < out.Items[j].Item })
@@ -351,16 +358,21 @@ func period(day string, rs []row, active map[int64]float64) DayStat {
 // activeMinutes is the time a player was busy per round: the duration of
 // a finished round (sums, feedback and all), or for a round that was left
 // halfway the time spent answering. A pause longer than two minutes on one
-// sum (walked away) counts as two minutes.
+// sum (walked away) counts as two minutes. The answers of a maze have no
+// time; there the moments of the answers tell how long the player was busy.
 func (s *Store) activeMinutes(playerID int64, exercise string, all []row) (map[int64]float64, error) {
 	const capMS = 2 * 60 * 1000
 	answering := map[int64]int64{}
 	excess := map[int64]int64{}
+	moments := map[int64][]string{} // of the answers without a time
 	for _, r := range all {
+		if r.ms <= 0 {
+			moments[r.round] = append(moments[r.round], r.at)
+		}
 		answering[r.round] += min(r.ms, capMS)
 		excess[r.round] += max(0, r.ms-capMS)
 	}
-	q, err := s.db.Query(`SELECT id, duration_ms FROM rounds WHERE player_id = ? AND exercise = ? AND finished IS NOT NULL AND finished != ''`, playerID, exercise)
+	q, err := s.db.Query(`SELECT id, duration_ms, started, COALESCE(finished, '') FROM rounds WHERE player_id = ? AND exercise = ?`, playerID, exercise)
 	if err != nil {
 		return nil, err
 	}
@@ -368,10 +380,15 @@ func (s *Store) activeMinutes(playerID int64, exercise string, all []row) (map[i
 	dur := map[int64]int64{}
 	for q.Next() {
 		var id, ms int64
-		if err := q.Scan(&id, &ms); err != nil {
+		var started, finished string
+		if err := q.Scan(&id, &ms, &started, &finished); err != nil {
 			return nil, err
 		}
-		dur[id] = ms
+		if at, ok := moments[id]; ok {
+			answering[id] = busyMS(append(append([]string{started}, at...), finished), capMS)
+		} else if finished != "" {
+			dur[id] = ms
+		}
 	}
 	out := map[int64]float64{}
 	for id, ms := range answering {
@@ -381,6 +398,24 @@ func (s *Store) activeMinutes(playerID int64, exercise string, all []row) (map[i
 		out[id] = float64(ms) / 60000
 	}
 	return out, q.Err()
+}
+
+// busyMS adds up the time between the moments, each gap at most capMS. A
+// moment that is empty (a round that was not finished) does not count.
+func busyMS(moments []string, capMS int64) int64 {
+	var sum int64
+	var last time.Time
+	for _, m := range moments {
+		t, err := time.ParseInLocation(app.TimeFormat, m, app.Location())
+		if err != nil {
+			continue
+		}
+		if !last.IsZero() {
+			sum += min(max(0, t.Sub(last).Milliseconds()), capMS)
+		}
+		last = t
+	}
+	return sum
 }
 
 // monday is the Monday of the week of a day (YYYY-MM-DD).
@@ -506,7 +541,7 @@ func (s *Store) toetsklaar(p Player, exercise string, all []row, k *Toetsklaar) 
 	}
 	ready, near = map[string]int{}, map[string]int{}
 	for i, r := range all {
-		if sums[r.item] && modes[r.round] != "diploma" {
+		if sums[r.item] && r.ms > 0 && modes[r.round] != "diploma" {
 			last[r.item] = append(last[r.item], r)
 			if len(last[r.item]) > readyWindow {
 				last[r.item] = last[r.item][1:]

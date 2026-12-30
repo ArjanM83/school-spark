@@ -14,9 +14,12 @@
 // after a right answer, while the unicorn still runs.
 //
 // At a fork the player first chooses the way (arrows in the place of the
-// number pad) and only then sees the sum, so the time of a sum is never
-// thinking about the maze. A sum that is not answered yet stays when the
-// player walks to another gate.
+// number pad) and only then sees the sum. A sum that is not answered yet
+// stays when the player walks to another gate.
+//
+// No time is measured here: a player looks for the way while a sum is on
+// the screen, so the time would say nothing about the sum. The answers go
+// to the server without one (game.Timed) and leave the tafelkaart alone.
 //
 // A wrong sum comes back three sums later, until it is right (at most
 // RETURNS times); the castle asks the ones that are still left. The hedge
@@ -189,7 +192,7 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
   // The state of the game that the timers and the drawing also need at once.
   const g = useRef({
     phase: 'load' as string, gate: null as Gate | null, q: null as Sum | null, busy: false, asked: 0, streak: 0, asking: null as Gate[] | null,
-    misses: new Map<string, Miss>(), later: [] as { s: Sum; due: number }[], last: [] as string[], spent: 0, since: 0, cardAt: 0, askAt: 0, padAt: 0, stop: false,
+    misses: new Map<string, Miss>(), later: [] as { s: Sum; due: number }[], last: [] as string[], cardAt: 0, askAt: 0, padAt: 0,
   }).current
 
   const wait = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)) }
@@ -304,7 +307,6 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
   }
 
   function choice(gates: Gate[]) {
-    pauseClock()
     g.asking = gates
     g.askAt = Date.now()
     g.gate = null
@@ -315,12 +317,10 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
   }
 
   function choose(gate: Gate) {
-    pauseClock() // a sum that was open keeps its time
     g.asking = null
     g.gate = gate
     if (!g.q) {
       g.q = nextSum(gate)
-      g.spent = 0
       g.last = [...g.last.slice(-1), g.q.item]
       setAnswer('')
       if (player.role !== 'ouder') setPresence(player.id, `Speelt ${NAME} ${level}`, `${g.q.a} × ${g.q.t}`, roundNo.current)
@@ -329,27 +329,7 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
     setGood(0)
     setQ(g.q)
     draw()
-    // The clock starts when the sum is really on the screen.
-    runClock()
-    requestAnimationFrame(() => { if (g.since) g.since = Date.now() })
   }
-  // The clock runs only while a sum can be answered: not while choosing, not
-  // under the stop window, not while the page is out of sight.
-  const runClock = () => {
-    if (g.q && !g.asking && !g.busy && !g.stop && !document.hidden && !g.since) g.since = Date.now()
-  }
-  const pauseClock = () => {
-    if (g.since) g.spent += Date.now() - g.since
-    g.since = 0
-  }
-
-  g.stop = stop
-  useEffect(() => {
-    const on = () => (stop || document.hidden ? pauseClock() : runClock())
-    on()
-    document.addEventListener('visibilitychange', on)
-    return () => document.removeEventListener('visibilitychange', on)
-  }, [stop]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Walk to a gate somewhere else in the open part of the maze.
   function moveTo(gate: Gate) {
@@ -412,17 +392,15 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
     const s = g.q
     const gate = g.gate
     if (!s || !gate || g.busy || answer === '') return
-    pauseClock()
-    const ms = g.spent
     const correct = Number(answer) === s.a * s.t
     g.busy = true
     g.q = null
     g.asked++
     g.streak = correct ? g.streak + 1 : 0
-    const p = points(correct, ms, g.streak)
+    const p = points(correct, 0, g.streak)
     setScore((x) => x + p)
     setLog((l) => [...l, { s, given: answer, correct }])
-    const body = { item: s.item, given: answer, ms, seq: g.asked }
+    const body = { item: s.item, given: answer, ms: 0, seq: g.asked }
     pending.current = pending.current.then(() => roundId.current).then((id) => insist(() => api.answer(id!, body))).catch(() => {})
     view.current?.sparkle(g.streak >= 5)
     if (correct) right(s, gate, p)

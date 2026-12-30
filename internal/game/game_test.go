@@ -26,6 +26,9 @@ func TestPointsAndStars(t *testing.T) {
 	if p := Points(true, 9000, 4); p != 14 {
 		t.Fatalf("slow answer, streak 4: %d", p)
 	}
+	if p := Points(true, 0, 4); p != 14 {
+		t.Fatalf("answer without a time, streak 4: %d", p)
+	}
 	if p := Points(false, 1000, 0); p != 0 {
 		t.Fatalf("wrong answer: %d", p)
 	}

@@ -81,7 +81,7 @@ function LiveCard({ l }: { l: LivePlayer }) {
   const ans = l.answers
   const right = ans.filter((a) => a.correct).length
   const wrongN = ans.length - right
-  const okMs = ans.filter((a) => a.correct).map((a) => a.ms)
+  const okMs = ans.filter((a) => a.correct && a.ms > 0).map((a) => a.ms)
   const avg = okMs.length ? okMs.reduce((x, y) => x + y, 0) / okMs.length : 0
   const toets = r && (r.mode.startsWith('toets') || isDiploma(r))
   const total = toets ? ((r.settings as { sums?: string[] })?.sums?.length ?? 0) : 0
@@ -119,7 +119,7 @@ function LiveCard({ l }: { l: LivePlayer }) {
               const s = parseItem(a.item)
               return (
                 <span key={ans.length - i} className={`ans-chip ${a.correct ? 'good' : 'bad'}`} title={a.at}>
-                  {s.a}×{s.t}={a.correct ? s.a * s.t : <><s>{a.given || '?'}</s> {s.a * s.t}</>} <small>{secs(a.ms)}</small>
+                  {s.a}×{s.t}={a.correct ? s.a * s.t : <><s>{a.given || '?'}</s> {s.a * s.t}</>} {a.ms > 0 && <small>{secs(a.ms)}</small>}
                 </span>
               )
             })}
@@ -302,13 +302,14 @@ function seriesFor(groep: number): Series[] {
 }
 
 // part: the answers of one series in a day or week. For the folded rest
-// the time is the median per table weighted by its right answers.
+// the time is the median per table weighted by its right answers with a time.
 function part(d: DayStat, s: Series): Stat {
   const ps = d.tables.filter((p) => s.tables.includes(p.table))
   const answers = ps.reduce((n, p) => n + p.answers, 0)
   const correct = ps.reduce((n, p) => n + p.correct, 0)
-  const median = correct ? ps.reduce((n, p) => n + p.median_ms * p.correct, 0) / correct : 0
-  return { answers, correct, accuracy: answers ? correct / answers : 0, median_ms: Math.round(median) }
+  const timed = ps.reduce((n, p) => n + p.timed, 0)
+  const median = timed ? ps.reduce((n, p) => n + p.median_ms * p.timed, 0) / timed : 0
+  return { answers, correct, accuracy: answers ? correct / answers : 0, median_ms: Math.round(median), timed }
 }
 
 type Plot = { label: string; title: string }
@@ -331,8 +332,8 @@ function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
     { label: 'Alles samen', color: 'var(--ink-2)', dashed: true, values: list.map((d) => (d.answers ? d.accuracy * 100 : null)) },
   ]
   const speed: Line[] = [
-    ...used.map((s) => ({ label: s.label, color: s.color, values: list.map((d) => { const p = part(d, s); return p.correct >= MIN_POINT ? p.median_ms / 1000 : null }) })),
-    { label: 'Alles samen', color: 'var(--ink-2)', dashed: true, values: list.map((d) => (d.correct ? d.median_ms / 1000 : null)) },
+    ...used.map((s) => ({ label: s.label, color: s.color, values: list.map((d) => { const p = part(d, s); return p.timed >= MIN_POINT ? p.median_ms / 1000 : null }) })),
+    { label: 'Alles samen', color: 'var(--ink-2)', dashed: true, values: list.map((d) => (d.timed ? d.median_ms / 1000 : null)) },
   ]
   const minutes: Line[] = [
     { label: 'In de sommen', color: 'var(--purple)', values: list.map((d) => d.minutes) },
@@ -370,7 +371,7 @@ function Charts({ ins, series }: { ins: Insights; series: Series[] }) {
           <Legend lines={acc} />
           <Chart plots={plots} lines={acc} kind="line" fmt={(v) => `${Math.round(v)}%`} max={100} />
         </ChartCard>
-        <ChartCard title={`Antwoordtijd ${per}`} note={`mediaan van de goede antwoorden, lager is sneller; een punt vanaf ${MIN_POINT} goede antwoorden`}>
+        <ChartCard title={`Antwoordtijd ${per}`} note={`mediaan van de goede antwoorden, lager is sneller; een punt vanaf ${MIN_POINT} goede antwoorden; zonder het Doolhof, want daar wordt geen tijd gemeten`}>
           <Legend lines={speed} />
           <Chart plots={plots} lines={speed} kind="line" fmt={sec} />
         </ChartCard>
@@ -547,7 +548,7 @@ function TimeMap({ items }: { items: ItemStat[] }) {
       {sel && (
         <div className="tm-info">
           <b>{parseItem(sel.item).a} × {parseItem(sel.item).t} = {parseItem(sel.item).a * parseItem(sel.item).t}</b>:{' '}
-          {sel.answers} keer gevraagd, {sel.correct} keer goed, laatste keren {secs(sel.recent_ms)}, niveau {LEVEL_NAMES[sel.level] ?? sel.level}.
+          {sel.answers} keer gevraagd, {sel.correct} keer goed{sel.recent_ms > 0 && `, laatste keren ${secs(sel.recent_ms)}`}, niveau {LEVEL_NAMES[sel.level] ?? sel.level}.
         </div>
       )}
     </div>
