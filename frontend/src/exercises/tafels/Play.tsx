@@ -9,7 +9,7 @@
 //          every chapter is a page of the story and then a few sums. A
 //          wrong sum comes back as in reis.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Avatar, CatalogContext, DotGroups, Modal, NumPad, StarIcon, SuperStar, TopBar, useUnicorn, useWaiting } from '../../components/common'
+import { Avatar, CatalogContext, DotGroups, MissingDigit, Modal, NumPad, StarIcon, SuperStar, TopBar, useUnicorn, useWaiting } from '../../components/common'
 import { Unicorn } from '../../components/Unicorn'
 import { Clock, Rainbow } from '../../components/Icons'
 import { api, points, secs, type FinishResult, type Player, type Progress } from '../../lib/api'
@@ -17,7 +17,7 @@ import { setPresence } from '../../lib/presence'
 import { confetti } from '../../lib/confetti'
 import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
-import { comfort, lastigRound, makePicker, praise, type Sum } from './questions'
+import { comfort, lastigRound, makePicker, missesDigit, praise, type Sum } from './questions'
 import { tablesOf } from './Setup'
 import { diplomaRoute, hasDiploma } from './Diploma'
 import { ChapterBar, Night, StoryPage } from './heks/Story'
@@ -75,6 +75,7 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
   const [q, setQ] = useState<Sum | null>(null)
   const [answer, setAnswer] = useState('')
   const [feedback, setFeedback] = useState<Feedback>(null)
+  const [missing, setMissing] = useState(0) // OK while a digit was missing (missesDigit); counts up
   const [score, setScore] = useState(0)
   const [streak, setStreak] = useState(0)
   const [right, setRight] = useState(0)
@@ -166,6 +167,7 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
     }
     setQ(s)
     setAnswer('')
+    setMissing(0)
     setFeedback(null)
     qStart.current = Date.now()
     if (player.role !== 'ouder') setPresence(player.id, `Speelt ${MODE_TITLES[mode] ?? mode}`, `${s.a} × ${s.t}`, roundRef.current)
@@ -197,6 +199,10 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
 
   function submit() {
     if (!q || feedback || phase !== 'play' || answer === '') return
+    if (missesDigit(answer, q)) {
+      sfx.more()
+      return setMissing(missing + 1)
+    }
     const ms = Date.now() - qStart.current
     const correct = Number(answer) === q.a * q.t
     const newStreak = correct ? streak + 1 : 0
@@ -250,6 +256,7 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
     }
     if (feedback) return
     if (k === 'ok') return submit()
+    setMissing(0)
     sfx.tap()
     if (k === 'del') setAnswer(answer.slice(0, -1))
     else if (answer.length < 3) setAnswer(answer === '0' ? k : answer + k)
@@ -347,10 +354,11 @@ function Round({ player, mode, progress, onPlayer, again, story, nextStory, tabl
                 <span className="op">×</span>
                 <span>{q.t}</span>
                 <span className="op">=</span>
-                <span className={`answer ${answer ? '' : 'empty'}`}>
-                  {feedback && !feedback.good ? <s>{answer}</s> : answer || <span className="caret" />}
+                <span key={missing} className={`answer ${answer ? '' : 'empty'} ${missing ? 'shake' : ''}`}>
+                  {feedback && !feedback.good ? <s>{answer}</s> : <>{answer}{(!answer || missing > 0) && <span className="caret" />}</>}
                 </span>
               </div>
+              {missing > 0 && <MissingDigit />}
               {feedback?.good && (
                 <div className="fb good-fb">
                   <span className="fb-word">{feedback.word}</span>

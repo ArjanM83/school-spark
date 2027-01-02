@@ -198,6 +198,21 @@ with a unicorn theme:
   1000 stars): their own section in the stal, with a glow (`Aura`),
   twinkling stars (`Sparkle`) and a rainbow horn and wings (`Rainbow`).
 
+**An answer with a digit missing does not count.** A child types 1 and 6 for
+4 x 4, the 6 does not come through, and OK would hand in a 1. So when the typed
+answer is the beginning of the right one (`missesDigit` in `questions.ts`,
+`game.MissingDigit`), OK sends nothing: the answer box shakes, the typed digit
+stays and the game says "Er mist nog een cijfer!" (`MissingDigit` in
+`common.tsx`; it floats, so the number pad does not move under a finger). In the
+Doolhof only the box shakes. The clock of the sum goes on. This holds wherever an
+answer is given with OK. With a time limit per sum (sneldiploma, tafeltoets) there
+is no OK: a half answer there was too late, and stays a mistake. Any other wrong
+answer, also a single digit that is not the first one, is a mistake.
+The server has the rule too, for a page that was opened before it: it stores such
+an answer in the table `slips`, which no statistic reads. Migration 5
+(`store/slips.go`) moved the slips of before there and corrected their finished
+rounds (mistakes, streak, points, stars; a test or diploma keeps its result).
+
 Every answer stores its time (`ms`, from showing the sum to the answer; 0 in
 a Doolhof: no time, see there).
 Speed in the overview is the median time of right answers.

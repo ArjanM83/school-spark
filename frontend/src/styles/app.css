@@ -281,6 +281,10 @@ p { margin: 0.4em 0; }
 .answer s { text-decoration-thickness: 6px; opacity: .6; }
 .caret { width: 6px; height: 70px; border-radius: 3px; background: var(--purple); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
+.answer .caret:not(:first-child) { margin-left: 6px; }
+.dh-answer .caret:not(:first-child) { margin-left: 4px; }
+.missing-digit { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 20px; line-height: 1; font-weight: 650; color: var(--purple-d); }
+@media (min-width: 901px) { .missing-digit { bottom: 34px; font-size: 28px; } }
 .fb { margin-top: 22px; }
 .good-fb { display: flex; justify-content: center; align-items: baseline; gap: 16px; animation: popin .35s cubic-bezier(.2,1.6,.4,1); }
 .fb-word { font-size: 34px; font-weight: 700; color: var(--mint-d); }

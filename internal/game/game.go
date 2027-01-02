@@ -56,6 +56,16 @@ func checkTafel(item, given string) (bool, string, bool) {
 	return strings.TrimSpace(given) == expected, expected, true
 }
 
+// MissingDigit reports whether given is a right answer that was not typed to
+// the end: its first digit (or digits), with at least one still missing, as
+// "1" for 4 x 4 when the 6 did not come through before OK. That is a slip of
+// the keys and says nothing about the sum, so it counts neither as right nor
+// as wrong (see store.AnswerOnce).
+func MissingDigit(given, expected string) bool {
+	given = strings.TrimSpace(given)
+	return given != "" && len(given) < len(expected) && strings.HasPrefix(expected, given)
+}
+
 // Modes are the ways to play a round. The names are shown in the game.
 var Modes = map[string]string{
 	"reis":   "Regenboogreis",

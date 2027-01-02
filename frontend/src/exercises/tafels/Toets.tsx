@@ -10,14 +10,14 @@
 // ExamRound, the round itself, also runs the diplomas: without a time
 // limit there is no clock and the answer is given with the OK key.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Avatar, Loading, Modal, NumPad, StarIcon, SuperStar, TopBar, formatDate } from '../../components/common'
+import { Avatar, Loading, MissingDigit, Modal, NumPad, StarIcon, SuperStar, TopBar, formatDate } from '../../components/common'
 import { Clock, Gift, Lock, Rainbow } from '../../components/Icons'
 import { api, secs, type FinishResult, type Player, type Progress, type ToetsInfo, type ToetsSettings } from '../../lib/api'
 import { confetti } from '../../lib/confetti'
 import { setPresence } from '../../lib/presence'
 import { go } from '../../lib/router'
 import { sfx } from '../../lib/sound'
-import { parseItem, type Sum } from './questions'
+import { missesDigit, parseItem, type Sum } from './questions'
 
 type Phase = 'intro' | 'count' | 'play' | 'done'
 export type Logged = { s: Sum; given: string; correct: boolean; ms: number; late: boolean }
@@ -147,6 +147,7 @@ export function ExamRound({ player, exam, onPlayer, children }: {
   const [error, setError] = useState('')
   const [n, setN] = useState(0)
   const [answer, setAnswer] = useState('')
+  const [missing, setMissing] = useState(0) // OK while a digit was missing (missesDigit); counts up
   const [flash, setFlash] = useState<null | 'good' | 'bad'>(null)
   const [shown, setShown] = useState<{ s: Sum; given: string; late: boolean } | null>(null)
   const [log, setLog] = useState<Logged[]>([])
@@ -207,6 +208,7 @@ export function ExamRound({ player, exam, onPlayer, children }: {
   function ask(i: number) {
     answerRef.current = ''
     setAnswer('')
+    setMissing(0)
     setFlash(null)
     setShown(null)
     setN(i)
@@ -262,6 +264,7 @@ export function ExamRound({ player, exam, onPlayer, children }: {
 
   function key(k: string) {
     if (phase !== 'play' || busy.current || !q || stop) return
+    if (k !== 'ok') setMissing(0)
     if (k === 'del') {
       answerRef.current = answerRef.current.slice(0, -1)
       setAnswer(answerRef.current)
@@ -269,7 +272,12 @@ export function ExamRound({ player, exam, onPlayer, children }: {
     }
     if (k === 'ok') {
       // Without a time limit the answer counts when the child says so.
-      if (!timed && answerRef.current !== '') judge(answerRef.current, false)
+      if (timed || answerRef.current === '') return
+      if (missesDigit(answerRef.current, q)) {
+        sfx.more()
+        return setMissing(missing + 1)
+      }
+      judge(answerRef.current, false)
       return
     }
     if (answerRef.current.length >= 3) return
@@ -345,10 +353,11 @@ export function ExamRound({ player, exam, onPlayer, children }: {
                 <span className="op">×</span>
                 <span>{q.t}</span>
                 <span className="op">=</span>
-                <span className={`answer ${answer ? '' : 'empty'}`}>
-                  {shown ? (shown.given ? <s>{shown.given}</s> : <span className="late-mark">?</span>) : answer || <span className="caret" />}
+                <span key={missing} className={`answer ${answer ? '' : 'empty'} ${missing ? 'shake' : ''}`}>
+                  {shown ? (shown.given ? <s>{shown.given}</s> : <span className="late-mark">?</span>) : <>{answer}{(!answer || missing > 0) && <span className="caret" />}</>}
                 </span>
               </div>
+              {missing > 0 && <MissingDigit />}
               {shown && (
                 <div className="fb bad-fb">
                   <div className="fb-word">

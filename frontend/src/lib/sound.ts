@@ -55,6 +55,11 @@ export const sfx = {
     tone(330, 0, 0.18, 'triangle', 0.12, 260)
     tone(262, 0.16, 0.26, 'triangle', 0.1, 220)
   },
+  // A digit is missing: a question, not a mistake.
+  more: () => {
+    tone(660, 0, 0.1, 'triangle', 0.1)
+    tone(880, 0.1, 0.16, 'triangle', 0.1)
+  },
   tick: () => tone(660, 0, 0.09, 'square', 0.05),
   go: () => tone(1320, 0, 0.25, 'square', 0.06),
   star: (i: number) => {

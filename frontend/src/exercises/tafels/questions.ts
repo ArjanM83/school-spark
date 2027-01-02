@@ -14,6 +14,15 @@ export function parseItem(item: string): Sum {
   return sum(a, t)
 }
 
+// missesDigit: the right answer, not typed to the end ("1" for 4 x 4, when
+// the 6 did not come through). OK then does not hand in the answer but asks
+// for the digit: it counts neither as right nor as wrong, and the sum stays.
+// The server has the same rule (game.MissingDigit).
+export function missesDigit(given: string, s: Sum): boolean {
+  const right = String(s.a * s.t)
+  return given !== '' && given.length < right.length && right.startsWith(given)
+}
+
 // How often a sum comes up within its table, by mastery level.
 const WEIGHT: Record<string, number> = { lastig: 4, oefenen: 2.5, nieuw: 2, goed: 1, super: 0.5 }
 const WEIGHT_MIN = WEIGHT.super

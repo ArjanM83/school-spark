@@ -32,7 +32,7 @@ import { setPresence } from '../../../lib/presence'
 import { go } from '../../../lib/router'
 import { sfx } from '../../../lib/sound'
 import { Result, StopModal, type Logged } from '../Play'
-import { comfort, makePicker, type Sum } from '../questions'
+import { comfort, makePicker, missesDigit, type Sum } from '../questions'
 import { tablesOf } from '../Setup'
 import { FlatView } from './flat'
 import { makeMaze, seeded, Walk, type Dir, type Gate } from './maze'
@@ -172,6 +172,7 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
   const [ask, setAsk] = useState<{ gates: Gate[]; back: boolean } | null>(null)
   const [q, setQ] = useState<Sum | null>(null)
   const [answer, setAnswer] = useState('')
+  const [missing, setMissing] = useState(0) // OK while a digit was missing (missesDigit); counts up
   const [good, setGood] = useState(0) // the points of the answer that was just right
   const [card, setCard] = useState<Card | null>(null)
   const [score, setScore] = useState(0)
@@ -392,6 +393,10 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
     const s = g.q
     const gate = g.gate
     if (!s || !gate || g.busy || answer === '') return
+    if (missesDigit(answer, s)) {
+      sfx.more()
+      return setMissing(missing + 1)
+    }
     const correct = Number(answer) === s.a * s.t
     g.busy = true
     g.q = null
@@ -501,6 +506,7 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
     }
     if (g.busy || !g.q || g.asking) return
     if (k === 'ok') return submit()
+    setMissing(0)
     sfx.tap()
     if (k === 'del') setAnswer(answer.slice(0, -1))
     else if (answer.length < 3) setAnswer(answer === '0' ? k : answer + k)
@@ -587,7 +593,7 @@ function Round({ player, progress, onPlayer, next }: { player: Player; progress:
           {phase === 'end' ? <b>Gelukt!</b> : ask ? <b>{ask.back ? 'Verder of terug?' : 'Welke kant op?'}</b> : q ? (
             <>
               <span>{q.a} <i>×</i> {q.t} <i>=</i></span>
-              <span className={`dh-answer ${answer ? '' : 'empty'}`}>{answer || <span className="caret" />}</span>
+              <span key={missing} className={`dh-answer ${answer ? '' : 'empty'} ${missing ? 'shake' : ''}`}>{answer}{(!answer || missing > 0) && <span className="caret" />}</span>
               {good > 0 && <span className="dh-points">+{good}</span>}
             </>
           ) : phase === 'fly' ? <b>Zoek de drie {world.pals}!</b> : null}

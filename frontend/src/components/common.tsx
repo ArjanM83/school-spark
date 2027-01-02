@@ -167,6 +167,10 @@ export function NumPad({ onKey, disabled, noOk }: { onKey: (k: string) => void; 
   )
 }
 
+// MissingDigit: under a sum when OK was given while a digit is missing
+// (missesDigit). It floats, so the number pad does not move under a finger.
+export const MissingDigit = () => <div className="missing-digit">Er mist nog een cijfer!</div>
+
 const DOT_COLORS = ['#ff6fae', '#9b6bff', '#57b8ff', '#4fd8a8', '#ffb020', '#ff7a59', '#c86bff', '#36c2c2', '#ff8fc7', '#7d8bff']
 
 // DotGroups shows a × t as a groups of t: "3 × 7" is three groups of seven.

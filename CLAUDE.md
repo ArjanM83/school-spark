@@ -26,6 +26,9 @@ before changing a game, a test, a story or the parent page.** What always holds:
 - The same sum never comes twice in a row, and only sums of the chosen tables come up.
 - Answers in the Doolhof have no time (`ms` 0): they count as practice only, never for
   mastery or a median.
+- A right answer with a digit missing ("1" for 4 x 4, `game.MissingDigit`) is a slip of the
+  keys: it counts neither as right nor as wrong, and OK asks for the digit. Not with a time
+  limit per sum: there it was too late, and wrong.
 - In the Doolhof nothing may make the player wait or read.
 - The text of a story never says he or she about the player or the unicorn.
 - Child and parent see the same colours on the map of sums (`shadeOf`).

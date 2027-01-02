@@ -112,7 +112,24 @@ var migrations = []string{
 	// 4: no times in a maze any more (game.Timed), also not of the mazes
 	// that were played before.
 	`UPDATE answers SET ms = 0 WHERE round_id IN (SELECT id FROM rounds WHERE mode = 'doolhof');`,
+	// 5: answers with a missing digit do not count (slips.go). They have a
+	// table of their own, so nothing that reads answers sees them.
+	`CREATE TABLE IF NOT EXISTS slips (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		round_id INTEGER NOT NULL REFERENCES rounds(id),
+		player_id INTEGER NOT NULL REFERENCES players(id),
+		exercise TEXT NOT NULL,
+		item TEXT NOT NULL,
+		given TEXT NOT NULL,
+		ms INTEGER NOT NULL,
+		at TEXT NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS slips_round ON slips(round_id);`,
 }
+
+// migrationCode is the part of a migration that needs more than SQL, by the
+// number of the step. It runs after the SQL, in the same transaction.
+var migrationCode = map[int]func(*sql.Tx) error{5: moveSlips}
 
 // Open opens (and if needed creates or migrates) the database.
 func Open(path string) (*Store, error) {
@@ -139,6 +156,13 @@ func Open(path string) (*Store, error) {
 			tx.Rollback()
 			db.Close()
 			return nil, fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		if code := migrationCode[i+1]; code != nil {
+			if err := code(tx); err != nil {
+				tx.Rollback()
+				db.Close()
+				return nil, fmt.Errorf("migration %d: %w", i+1, err)
+			}
 		}
 		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
 			tx.Rollback()
@@ -633,6 +657,8 @@ type AnswerResult struct {
 	Points   int    `json:"points"`
 	Streak   int    `json:"streak"`
 	Score    int    `json:"score"`
+	// Slip: a digit was missing (game.MissingDigit); the answer does not count.
+	Slip bool `json:"slip,omitempty"`
 }
 
 // ErrFinished is returned when answering in a finished round.
@@ -646,7 +672,9 @@ func (s *Store) Answer(roundID int64, item, given string, ms int64) (AnswerResul
 // AnswerOnce is Answer for a browser that sends an answer again when the
 // network failed: seq is the number of the answer in the round (1 for the
 // first; 0: not given), and an answer that is stored already is not stored
-// twice.
+// twice. An answer with a missing digit does not count and goes to the
+// table slips. The game does not send one (it asks for the digit), but a
+// page that was opened before that rule may.
 func (s *Store) AnswerOnce(roundID int64, item, given string, ms int64, seq int) (AnswerResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -667,12 +695,9 @@ func (s *Store) AnswerOnce(roundID int64, item, given string, ms int64, seq int)
 	} else {
 		ms = 0 // no time
 	}
-	if game.IsTest(r.Mode) {
-		var ts ToetsSettings
-		json.Unmarshal(r.Settings, &ts)
-		if ts.LimitMS > 0 && ms > int64(ts.LimitMS) {
-			correct = false // too late counts as wrong
-		}
+	limit := limitMS(r.Mode, string(r.Settings))
+	if limit > 0 && ms > int64(limit) {
+		correct = false // too late counts as wrong
 	}
 	streak, score, err := s.roundState(roundID)
 	if err != nil {
@@ -680,12 +705,19 @@ func (s *Store) AnswerOnce(roundID int64, item, given string, ms int64, seq int)
 	}
 	if seq > 0 {
 		var have int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM answers WHERE round_id = ?`, roundID).Scan(&have); err != nil {
+		if err := s.db.QueryRow(`SELECT (SELECT COUNT(*) FROM answers WHERE round_id = ?1) + (SELECT COUNT(*) FROM slips WHERE round_id = ?1)`, roundID).Scan(&have); err != nil {
 			return AnswerResult{}, err
 		}
 		if have >= seq {
 			return AnswerResult{Correct: correct, Expected: expected, Streak: streak, Score: score}, nil
 		}
+	}
+	if limit == 0 && game.MissingDigit(given, expected) {
+		if _, err := s.db.Exec(`INSERT INTO slips (round_id, player_id, exercise, item, given, ms, at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			roundID, r.PlayerID, r.Exercise, item, strings.TrimSpace(given), ms, now()); err != nil {
+			return AnswerResult{}, err
+		}
+		return AnswerResult{Slip: true, Expected: expected, Streak: streak, Score: score}, nil
 	}
 	if correct {
 		streak++
