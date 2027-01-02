@@ -52,6 +52,27 @@ func TestSessions(t *testing.T) {
 		t.Fatal("locked session still open")
 	}
 
+	// A profile that asks for its pin every time has short sessions. Another
+	// change of the player leaves the setting alone.
+	on := true
+	if p, err = st.UpdatePlayer(p.ID, PlayerInput{Name: "Ouder", PinAlways: &on}); err != nil || !p.PinAlways {
+		t.Fatalf("pin always: %+v %v", p, err)
+	}
+	if p, _ = st.UpdatePlayer(p.ID, PlayerInput{Name: "Ouder"}); !p.PinAlways {
+		t.Fatal("pin always was lost")
+	}
+	d, _ := st.NewSession(p.ID)
+	if _, ok := st.SessionPlayer(d); !ok {
+		t.Fatal("a new short session is not open")
+	}
+	st.db.Exec(`UPDATE sessions SET used = ?`, time.Now().Add(-SessionShort-time.Hour).Unix())
+	if _, ok := st.SessionPlayer(d); ok {
+		t.Fatal("short session still open")
+	}
+	if err := st.SetPinAlways(p.ID, false); err != nil {
+		t.Fatal(err)
+	}
+
 	// A session that was not used for SessionIdle has ended.
 	c, _ := st.NewSession(p.ID)
 	st.db.Exec(`UPDATE sessions SET used = ?`, time.Now().Add(-SessionIdle-time.Hour).Unix())

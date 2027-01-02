@@ -89,7 +89,7 @@ func TestSlips(t *testing.T) {
 	add(dip, "3x4", "1", 0, 0)
 	st.db.Exec(`UPDATE rounds SET finished = started, correct = 5, mistakes = 3, best_streak = 2, score = 75, stars = 2 WHERE id = ?`, old)
 	st.db.Exec(`UPDATE rounds SET finished = started, correct = 19, mistakes = 1, stars = 3, passed = 1 WHERE id = ?`, dip)
-	if _, err := st.db.Exec(`DROP TABLE slips; PRAGMA user_version = 4`); err != nil {
+	if _, err := st.db.Exec(`DROP TABLE slips; ALTER TABLE players DROP COLUMN pin_always; PRAGMA user_version = 4`); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()

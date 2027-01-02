@@ -1,5 +1,6 @@
 // The pin of a protected profile (the parent), with the same number pad as
-// the games. The right pin gives a token that this device keeps (see auth in lib/api.ts).
+// the games. The right pin gives a token that this device keeps, or only until the profile is
+// left when it asks for its pin every time (see auth in lib/api.ts).
 import { useEffect, useState } from 'react'
 import { api, auth, type Player } from '../lib/api'
 import { go } from '../lib/router'
@@ -17,7 +18,7 @@ export function PinPad({ player, onUnlock }: { player: Player; onUnlock: () => v
     setBusy(true)
     try {
       const res = await api.unlock(player.id, p)
-      auth.set(player.id, res.token)
+      auth.set(player, res.token)
       sfx.correct()
       onUnlock()
     } catch (e) {

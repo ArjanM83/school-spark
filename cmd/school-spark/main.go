@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"time"
@@ -19,6 +20,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		os.Exit(command(os.Args[1:]))
+	}
 	logging.Init()
 	st, err := store.Open(app.Path("Database", "AM_DB.db"))
 	if err != nil {
@@ -48,4 +52,39 @@ func main() {
 		logging.Error("server stopped: %v", err)
 		os.Exit(1)
 	}
+}
+
+// command runs a command for the owner of the server and returns the exit
+// code. It may run next to the server, with the same database:
+//
+//	school-spark pin-always <name> on|off
+//
+// sets whether a profile asks for its pin every time, without its pin.
+func command(args []string) int {
+	if len(args) != 3 || args[0] != "pin-always" || args[2] != "on" && args[2] != "off" {
+		fmt.Fprintln(os.Stderr, "usage: school-spark pin-always <name> on|off")
+		return 2
+	}
+	st, err := store.Open(app.Path("Database", "AM_DB.db"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer st.Close()
+	p, err := st.FindPlayer(args[1])
+	if err == nil && !p.Locked {
+		err = fmt.Errorf("%s has no pin", p.Name)
+	}
+	if err == nil {
+		err = st.SetPinAlways(p.ID, args[2] == "on")
+	}
+	if err == nil && args[2] == "on" {
+		err = st.EndOtherSessions(p.ID, "")
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Printf("%s: pin-always %s\n", p.Name, args[2])
+	return 0
 }

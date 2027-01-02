@@ -9,6 +9,7 @@ export type Player = {
   name: string
   role: 'kind' | 'ouder'
   locked: boolean
+  pin_always: boolean // asks for the pin every time, not once per device
   groep: number
   avatar: string
   prefs: Prefs
@@ -197,6 +198,11 @@ export type Insights = {
 // after a year without use; then a request answers "pincode nodig", the GUI
 // keeps only the tokens the server still knows (api/auth) and asks for the
 // pin again (event 'auth-lost').
+//
+// A profile with pin_always (on a phone that is shared) asks every time: its
+// token is in memory only (brief), and the profile is locked again as soon as
+// it is left (auth.leave): on the start page, and when the app was out of
+// view for AWAY_MS.
 const TOKENS_KEY = 'school-spark-tokens'
 function loadTokens(): Record<string, string> {
   try {
@@ -214,32 +220,58 @@ function saveTokens() {
     // private mode without storage: the tokens stay in memory only
   }
 }
-const tokenHeader = () => Object.values(tokens).join(',')
+let brief: Record<string, string> = {}
+const without = (all: Record<string, string>, id: number) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== String(id)))
+const allTokens = () => [...Object.entries(tokens), ...Object.entries(brief)]
+const tokenHeader = () => allTokens().map(([, t]) => t).join(',')
+const endSession = (id: number | string, t: string) =>
+  fetch(`api/players/${id}/lock`, { method: 'POST', headers: { 'X-Token': t }, keepalive: true }).then(() => {}, () => {})
+export const AWAY_MS = 60_000
 export const auth = {
-  has: (playerId: number) => !!tokens[playerId],
-  set: (playerId: number, t: string) => { tokens = { ...tokens, [playerId]: t }; saveTokens() },
+  has: (p: Player) => !!(p.pin_always ? brief : tokens)[p.id],
+  set: (p: Player, t: string) => {
+    tokens = without(tokens, p.id)
+    brief = without(brief, p.id)
+    if (p.pin_always) brief[p.id] = t
+    else tokens[p.id] = t
+    saveTokens()
+  },
+  // The profile itself changed pin_always: it stays open, its token moves.
+  moved: (p: Player) => {
+    const t = brief[p.id] ?? tokens[p.id]
+    if (t) auth.set(p, t)
+  },
+  // Lock the profiles that ask for their pin every time; true if there was one.
+  leave: () => {
+    const open = Object.entries(brief)
+    brief = {}
+    open.forEach(([id, t]) => endSession(id, t))
+    return open.length > 0
+  },
   // Lock a profile again on this device.
   lock: async (playerId: number) => {
-    const t = tokens[playerId]
+    const t = brief[playerId] ?? tokens[playerId]
     if (!t) return
-    await fetch(`api/players/${playerId}/lock`, { method: 'POST', headers: { 'X-Token': t } }).catch(() => {})
-    tokens = { ...tokens }
-    delete tokens[playerId]
+    await endSession(playerId, t)
+    tokens = without(tokens, playerId)
+    brief = without(brief, playerId)
     saveTokens()
   },
 }
 
 // A token no longer holds: keep the ones the server still knows.
 async function pruneTokens() {
-  const ids = Object.keys(tokens)
+  const all = allTokens()
   try {
-    const res = await fetch('api/auth', { headers: { 'X-Token': ids.map((id) => tokens[id]).join(',') } })
+    const res = await fetch('api/auth', { headers: { 'X-Token': all.map(([, t]) => t).join(',') } })
     const data = (await res.json()) as { players: number[] }
-    const next: Record<string, string> = {}
-    ids.forEach((id, i) => { if (data.players[i] === Number(id)) next[id] = tokens[id] })
-    tokens = next
+    const good = new Set(all.filter(([id], i) => data.players[i] === Number(id)).map(([, t]) => t))
+    const keep = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).filter(([, t]) => good.has(t)))
+    tokens = keep(tokens)
+    brief = keep(brief)
   } catch {
     tokens = {}
+    brief = {}
   }
   saveTokens()
   window.dispatchEvent(new Event('auth-lost'))
@@ -248,7 +280,7 @@ async function pruneTokens() {
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json'
-  if (Object.keys(tokens).length) headers['X-Token'] = tokenHeader()
+  if (allTokens().length) headers['X-Token'] = tokenHeader()
   const res = await fetch(url, {
     method,
     headers,
@@ -257,7 +289,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const msg = (data as { error?: string }).error || `HTTP ${res.status}`
-    if (res.status === 403 && msg === 'pincode nodig' && Object.keys(tokens).length) await pruneTokens()
+    if (res.status === 403 && msg === 'pincode nodig' && allTokens().length) await pruneTokens()
     throw new Error(msg)
   }
   return data as T
@@ -283,8 +315,8 @@ export const api = {
     return list
   }),
   player: (id: number) => call<Player>('GET', `api/players/${id}`).then(remember),
-  createPlayer: (p: { name: string; groep: number; avatar?: string; role?: string; pin?: string }) => call<Player>('POST', 'api/players', p).then(remember),
-  updatePlayer: (id: number, p: { name: string; groep: number; avatar: string; pin?: string }) => call<Player>('PUT', `api/players/${id}`, p).then(remember),
+  createPlayer: (p: { name: string; groep: number; avatar?: string; role?: string; pin?: string; pin_always?: boolean }) => call<Player>('POST', 'api/players', p).then(remember),
+  updatePlayer: (id: number, p: { name: string; groep: number; avatar: string; pin?: string; pin_always?: boolean }) => call<Player>('PUT', `api/players/${id}`, p).then(remember),
   unlock: (id: number, pin: string) => call<{ token: string }>('POST', `api/players/${id}/unlock`, { pin }),
   presence: (id: number, p: { view: string; detail: string; round_id: number }) => call<{ ok: boolean }>('PUT', `api/players/${id}/presence`, p),
   toetsen: () => call<ToetsInfo[]>('GET', 'api/toetsen'),

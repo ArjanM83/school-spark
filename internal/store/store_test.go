@@ -611,7 +611,7 @@ func TestMazeHasNoTimes(t *testing.T) {
 	}
 	check("new")
 	// A database of before: with times in the mazes.
-	if _, err := st.db.Exec(`UPDATE answers SET ms = 9000 WHERE round_id = ?; PRAGMA user_version = 3`, maze.ID); err != nil {
+	if _, err := st.db.Exec(`UPDATE answers SET ms = 9000 WHERE round_id = ?; ALTER TABLE players DROP COLUMN pin_always; PRAGMA user_version = 3`, maze.ID); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()

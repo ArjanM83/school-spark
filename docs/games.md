@@ -179,7 +179,12 @@ with a unicorn theme:
   open on the start page, after closing the app and over a restart. It
   closes when it is locked on that device (the lock button on its home
   page), when its pin is changed (every other device), or after a year
-  without use (`store.SessionIdle`). A parent profile plays every game on
+  without use (`store.SessionIdle`). **A profile can also ask every time**
+  (`pin_always`, chosen on its page Aanpassen, for a phone that is shared):
+  then the token is in memory only and the profile is locked on the start
+  page, after a reload, and when the app was out of view for a minute
+  (`auth.leave`, `AWAY_MS`). Without the pin the owner of the server can set
+  it with `school-spark pin-always <name> on|off` in the container. A parent profile plays every game on
   its own, is left out of the scoreboard, and opens an overview of the
   children: live (what they do and the current sum, from presence pings
   every page change, question and 15 s), insights (per day, per table, per

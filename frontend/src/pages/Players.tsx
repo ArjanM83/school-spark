@@ -42,7 +42,7 @@ export function Players() {
               <div className="player-name">{p.name}</div>
               <div className="player-meta">
                 {p.role === 'ouder' ? <span className="groep-badge ouder">Ouder</span> : <span className="groep-badge">Groep {p.groep}</span>}
-                {p.locked && !auth.has(p.id) ? <Lock size={24} /> : <StarCount n={p.stars} />}
+                {p.locked && !auth.has(p) ? <Lock size={24} /> : <StarCount n={p.stars} />}
               </div>
             </button>
           ))}
@@ -64,6 +64,7 @@ export function PlayerForm({ player }: { player?: Player }) {
   const [avatar, setAvatar] = useState(player?.avatar ?? 'sterretje')
   const [role, setRole] = useState<'kind' | 'ouder'>(player?.role ?? 'kind')
   const [pin, setPin] = useState('')
+  const [always, setAlways] = useState(player?.pin_always ?? false)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
   const current = useUnicorn(avatar)
@@ -73,8 +74,9 @@ export function PlayerForm({ player }: { player?: Player }) {
       if (role === 'ouder' && !player && !/^[0-9]{4,8}$/.test(pin)) throw new Error('Kies een pincode van 4 tot 8 cijfers')
       if (pin && !/^[0-9]{4,8}$/.test(pin)) throw new Error('Een pincode is 4 tot 8 cijfers')
       const p = player
-        ? await api.updatePlayer(player.id, { name, groep, avatar, pin: pin || undefined })
-        : await api.createPlayer({ name, groep, role, pin: pin || undefined })
+        ? await api.updatePlayer(player.id, { name, groep, avatar, pin: pin || undefined, pin_always: always !== player.pin_always ? always : undefined })
+        : await api.createPlayer({ name, groep, role, pin: pin || undefined, pin_always: role === 'ouder' && always })
+      auth.moved(p)
       sfx.correct()
       go(`p/${p.id}`)
     } catch (e) {
@@ -108,6 +110,16 @@ export function PlayerForm({ player }: { player?: Player }) {
               onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))} placeholder="••••" />
             {role === 'ouder' && <small className="muted">Met de pincode zie je hoe het met de kinderen gaat. Je eigen scores staan niet op het scorebord.</small>}
           </label>
+        )}
+        {(role === 'ouder' || player?.locked) && (
+          <div className="field">
+            <span>Wanneer vragen we de pincode?</span>
+            <div className="groep-row">
+              <button className={`bubble wide ${always ? '' : 'on'}`} onClick={() => setAlways(false)}>Eén keer per apparaat</button>
+              <button className={`bubble wide ${always ? 'on' : ''}`} onClick={() => setAlways(true)}>Altijd</button>
+            </div>
+            <small className="muted">Kies Altijd als je speelt op een apparaat dat ook van een ander is.</small>
+          </div>
         )}
         {role === 'kind' && <div className="field">
           <span>In welke groep zit je?</span>

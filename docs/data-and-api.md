@@ -54,6 +54,7 @@ Moved out of `CLAUDE.md` on 2026-12-09.
 | `POST /api/rounds/{id}/finish` | totals, stars (0 to 3, and 4 for a perfect round: the superster), record, new unicorns; after a failed diploma `practise_left` |
 | `GET /api/scoreboard?exercise=tafels` | top 10 per mode, totals per player (children only) |
 | `POST /api/players/{id}/unlock` | `{pin}` → `{token}`; the GUI keeps it in localStorage and sends the tokens of every profile opened on that device as `X-Token` (comma separated). The session is in the database (table `sessions`, a SHA-256 of the token) and lasts until it is locked, the pin is changed (`PUT /api/players/{id}` with a `pin` ends every other session of that player) or it was not used for a year; then the server answers 403 `pincode nodig` and the GUI asks the pin again |
+| `PUT /api/players/{id}` with `pin_always` | `true`: the profile asks for its pin every time; ends every other session, and later ones after 12 hours without use (`store.SessionShort`) |
 | `POST /api/players/{id}/lock` | ends the session of the request's token of that player (lock the profile on this device) |
 | `GET /api/auth` | `{players: [...]}`: per token in `X-Token` the player it still opens, 0 when it no longer holds; the GUI drops those after a 403 |
 | `PUT /api/players/{id}/presence` | `{view, detail, round_id}`: where a child is, for the live view (memory only) |

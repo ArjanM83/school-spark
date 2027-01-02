@@ -22,7 +22,8 @@ import (
 // it is locked again there, its pin changes or it was not used for a year
 // (store.SessionIdle); the sessions are in the database and survive a
 // restart. Then the GUI gets "pincode nodig", asks /api/auth which tokens
-// still hold and asks for the pin again.
+// still hold and asks for the pin again. For a profile that asks for its pin
+// every time (store.Player.PinAlways) the GUI keeps the token in memory only.
 
 // requestTokens are the tokens the request carries.
 func requestTokens(r *http.Request) []string {

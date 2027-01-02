@@ -31,7 +31,7 @@ import { StoryWorldPage } from './exercises/tafels/heks/Heks'
 import { worldOf } from './exercises/tafels/heks/stories'
 import { ToetsPage } from './exercises/tafels/Toets'
 import type { SubjectKey } from './exercises/registry'
-import { api, auth, knownPlayer, remember, type Player, type UnicornDef } from './lib/api'
+import { api, auth, AWAY_MS, knownPlayer, remember, type Player, type UnicornDef } from './lib/api'
 import { clearPresence, setPresence } from './lib/presence'
 import { go, useRoute } from './lib/router'
 import { Ouder } from './pages/Ouder'
@@ -50,6 +50,17 @@ export function App() {
   useEffect(() => {
     api.catalog().then((c) => setCatalog(c.unicorns)).catch(() => {}).finally(() => setCatalogDone(true))
     api.session().then((s) => setVersion(s.version_date)).catch(() => {})
+  }, [])
+  // Somebody else may have picked up the phone: a profile that asks for its
+  // pin every time closes when the app was out of view for a while.
+  useEffect(() => {
+    let away = 0
+    const on = () => {
+      if (document.visibilityState === 'hidden') away = Date.now()
+      else if (away && Date.now() - away >= AWAY_MS && auth.leave()) go('')
+    }
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
   }, [])
   return (
     <CatalogContext.Provider value={catalog}>
@@ -149,9 +160,11 @@ function Routes({ route }: { route: string[] }) {
 }
 
 // The start page. An opened pin profile stays open on this device (see auth
-// in lib/api.ts) until it is locked on its home page.
+// in lib/api.ts) until it is locked on its home page; one that asks for its
+// pin every time is locked here.
 function Start() {
   useEffect(() => {
+    auth.leave()
     clearPresence()
   }, [])
   return <Players />
@@ -204,7 +217,7 @@ function PlayerRoutes({ id, rest }: { id: number; rest: (string | undefined)[] }
     )
   }
   if (!player) return <Loading />
-  if (player.locked && !auth.has(player.id)) {
+  if (player.locked && !auth.has(player)) {
     return <PinPad player={player} onUnlock={() => setUnlocked((n) => n + 1)} />
   }
   const [c, d, e, f, g] = rest

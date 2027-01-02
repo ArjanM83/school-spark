@@ -125,6 +125,8 @@ var migrations = []string{
 		at TEXT NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS slips_round ON slips(round_id);`,
+	// 6: a profile that asks for its pin every time (sessions.go).
+	`ALTER TABLE players ADD COLUMN pin_always INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // migrationCode is the part of a migration that needs more than SQL, by the
@@ -201,27 +203,32 @@ const (
 
 // Player is a child (or grown-up) who plays.
 type Player struct {
-	ID       int64           `json:"id"`
-	Name     string          `json:"name"`
-	Role     string          `json:"role"`
-	Locked   bool            `json:"locked"` // has a pin
-	Groep    int             `json:"groep"`
-	Avatar   string          `json:"avatar"`
-	Prefs    json.RawMessage `json:"prefs"`
-	Created  string          `json:"created"`
-	Stars    int             `json:"stars"`
-	Unicorns []string        `json:"unicorns"`
-	Rounds   int             `json:"rounds"`
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
+	Locked bool   `json:"locked"` // has a pin
+	// PinAlways: the pin is asked every time the profile is opened, and not
+	// once per device.
+	PinAlways bool            `json:"pin_always"`
+	Groep     int             `json:"groep"`
+	Avatar    string          `json:"avatar"`
+	Prefs     json.RawMessage `json:"prefs"`
+	Created   string          `json:"created"`
+	Stars     int             `json:"stars"`
+	Unicorns  []string        `json:"unicorns"`
+	Rounds    int             `json:"rounds"`
 }
 
 // PlayerInput is what can be set on a player.
 type PlayerInput struct {
-	Name   string          `json:"name"`
-	Role   string          `json:"role,omitempty"`
-	Pin    string          `json:"pin,omitempty"` // only to set or change it
-	Groep  int             `json:"groep"`
-	Avatar string          `json:"avatar"`
-	Prefs  json.RawMessage `json:"prefs,omitempty"`
+	Name string `json:"name"`
+	Role string `json:"role,omitempty"`
+	Pin  string `json:"pin,omitempty"` // only to set or change it
+	// PinAlways is Player.PinAlways; nil leaves it as it is.
+	PinAlways *bool           `json:"pin_always,omitempty"`
+	Groep     int             `json:"groep"`
+	Avatar    string          `json:"avatar"`
+	Prefs     json.RawMessage `json:"prefs,omitempty"`
 }
 
 func (in *PlayerInput) clean() error {
@@ -284,8 +291,8 @@ func (s *Store) ListPlayers() ([]Player, error) {
 func (s *Store) GetPlayer(id int64) (Player, error) {
 	var p Player
 	var prefs string
-	err := s.db.QueryRow(`SELECT id, name, role, pin <> '', groep, avatar, prefs, created FROM players WHERE id = ? AND deleted = 0`, id).
-		Scan(&p.ID, &p.Name, &p.Role, &p.Locked, &p.Groep, &p.Avatar, &prefs, &p.Created)
+	err := s.db.QueryRow(`SELECT id, name, role, pin <> '', pin_always, groep, avatar, prefs, created FROM players WHERE id = ? AND deleted = 0`, id).
+		Scan(&p.ID, &p.Name, &p.Role, &p.Locked, &p.PinAlways, &p.Groep, &p.Avatar, &prefs, &p.Created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNotFound
 	}
@@ -329,8 +336,8 @@ func (s *Store) CreatePlayer(in PlayerInput) (Player, error) {
 		return Player{}, errors.New("een ouderprofiel heeft een pincode nodig")
 	}
 	s.mu.Lock()
-	res, err := s.db.Exec(`INSERT INTO players (name, role, pin, groep, avatar, prefs, created) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		in.Name, in.Role, pin, in.Groep, in.Avatar, string(in.Prefs), now())
+	res, err := s.db.Exec(`INSERT INTO players (name, role, pin, pin_always, groep, avatar, prefs, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.Name, in.Role, pin, in.PinAlways != nil && *in.PinAlways, in.Groep, in.Avatar, string(in.Prefs), now())
 	if err != nil {
 		s.mu.Unlock()
 		return Player{}, err
@@ -357,6 +364,11 @@ func (s *Store) UpdatePlayer(id int64, in PlayerInput) (Player, error) {
 	}
 	if in.Pin != "" {
 		if _, err := s.db.Exec(`UPDATE players SET pin = ? WHERE id = ?`, hashPin(in.Pin), id); err != nil {
+			return Player{}, err
+		}
+	}
+	if in.PinAlways != nil {
+		if err := s.SetPinAlways(id, *in.PinAlways); err != nil {
 			return Player{}, err
 		}
 	}

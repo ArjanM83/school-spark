@@ -130,8 +130,9 @@ func Register(mux *http.ServeMux, st *store.Store) {
 			fail(w, err)
 			return
 		}
-		if in.Pin != "" {
-			// A new pin locks the profile on every other device.
+		if in.Pin != "" || in.PinAlways != nil && *in.PinAlways {
+			// A new pin locks the profile on every other device, and so does
+			// asking for the pin every time.
 			if err := st.EndOtherSessions(pid, tokenFor(st, r, pid)); err != nil {
 				fail(w, err)
 				return
