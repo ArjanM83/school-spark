@@ -37,8 +37,8 @@ explanation only. Test data in this repo is made up.
 ## Stack and layout
 
 Single binary, single port (**2062**): React GUI, JSON API (`/api/...`) and a
-read-only MCP server (`/mcp`). No login: like AM Dashboards and AM Remote
-Control the app is only reachable on the home network.
+read-only MCP server (`/mcp`). No login: like AM Remote Control
+the app is only reachable on the home network.
 
 - **Backend:** Go standard library `net/http` (1.22 routing patterns), SQLite
   via `modernc.org/sqlite` (pure Go, no cgo), the official MCP Go SDK

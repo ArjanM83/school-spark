@@ -1,6 +1,6 @@
 // Package api serves the JSON API for the frontend and the frontend itself.
 // There is no login: the app is only reachable on the home network, like
-// AM Dashboards and AM Remote Control.
+// AM Remote Control.
 package api
 
 import (
